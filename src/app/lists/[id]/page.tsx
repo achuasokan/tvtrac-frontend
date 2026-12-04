@@ -108,6 +108,30 @@ function CuratedListItem({ item, idx, detail }: { item: any; idx: number; detail
 
 const userItemsDetailsCache = new Map<string, any>();
 
+const SORT_OPTIONS = [
+  { value: "default", label: "Default Order" },
+  { value: "last_added", label: "Latest Added" },
+  { value: "first_added", label: "First Added" },
+  { value: "rating_desc", label: "Highest Rating" },
+  { value: "rating_asc", label: "Lowest Rating" },
+  { value: "release_desc", label: "Newest Release" },
+  { value: "release_asc", label: "Oldest Release" },
+  { value: "az", label: "Alphabetical (A-Z)", shortLabel: "A-Z" },
+  { value: "za", label: "Alphabetical (Z-A)", shortLabel: "Z-A" },
+] as const;
+
+type SortOption = (typeof SORT_OPTIONS)[number]["value"];
+type MediaFilter = "all" | "movie" | "tv";
+
+const VALID_SORTS = new Set<string>(SORT_OPTIONS.map((o) => o.value));
+
+function getReleaseTimestamp(detail: any): number | null {
+  const rawDate = detail?.release_date || detail?.first_air_date;
+  if (!rawDate) return null;
+  const ts = new Date(rawDate).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
 export default function ListDetailsPage() {
   const { id } = useParams() as { id: string };
   const router = useRouter();
@@ -128,7 +152,15 @@ export default function ListDetailsPage() {
   const [itemsDetails, setItemsDetails] = useState<Record<string, any>>(() => {
     return Object.fromEntries(userItemsDetailsCache);
   });
-  const [sortBy, setSortBy] = useState<"default" | "first_added" | "last_added" | "az" | "za" | "rating_desc" | "rating_asc">("default");
+  const initialSortParam = searchParams?.get("sort") || "default";
+  const initialTypeParam = searchParams?.get("type") || "all";
+
+  const [sortBy, setSortBy] = useState<SortOption>(
+    VALID_SORTS.has(initialSortParam) ? (initialSortParam as SortOption) : "default"
+  );
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>(
+    initialTypeParam === "movie" || initialTypeParam === "tv" ? initialTypeParam : "all"
+  );
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -305,6 +337,10 @@ export default function ListDetailsPage() {
   const filteredAndSortedItems = useMemo(() => {
     let items = [...activeItems];
 
+    if (mediaFilter !== "all") {
+      items = items.filter((item) => item.mediaType === mediaFilter);
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       items = items.filter((item) => {
@@ -316,9 +352,13 @@ export default function ListDetailsPage() {
 
     switch (sortBy) {
       case "first_added":
-        return items.sort((a, b) => new Date(a.addedAt).getTime() - new Date(b.addedAt).getTime());
+        return items.sort(
+          (a, b) => new Date(a.addedAt || 0).getTime() - new Date(b.addedAt || 0).getTime()
+        );
       case "last_added":
-        return items.sort((a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime());
+        return items.sort(
+          (a, b) => new Date(b.addedAt || 0).getTime() - new Date(a.addedAt || 0).getTime()
+        );
       case "rating_desc":
         return items.sort((a, b) => {
           const ratingA = itemsDetails[`${a.mediaType}-${a.tmdbId}`]?.vote_average || 0;
@@ -330,6 +370,16 @@ export default function ListDetailsPage() {
           const ratingA = itemsDetails[`${a.mediaType}-${a.tmdbId}`]?.vote_average || 0;
           const ratingB = itemsDetails[`${b.mediaType}-${b.tmdbId}`]?.vote_average || 0;
           return ratingA - ratingB;
+        });
+      case "release_desc":
+      case "release_asc":
+        return items.sort((a, b) => {
+          const tsA = getReleaseTimestamp(itemsDetails[`${a.mediaType}-${a.tmdbId}`]);
+          const tsB = getReleaseTimestamp(itemsDetails[`${b.mediaType}-${b.tmdbId}`]);
+          if (tsA === null && tsB === null) return 0;
+          if (tsA === null) return 1;
+          if (tsB === null) return -1;
+          return sortBy === "release_desc" ? tsB - tsA : tsA - tsB;
         });
       case "az":
       case "za":
@@ -343,38 +393,57 @@ export default function ListDetailsPage() {
       default:
         return items;
     }
-  }, [activeItems, sortBy, itemsDetails, searchQuery]);
+  }, [activeItems, mediaFilter, sortBy, itemsDetails, searchQuery]);
 
   // User List Specific Batch Pagination State
   const initialLimit = searchParams ? parseInt(searchParams.get("limit") || "24", 10) : 24;
   const [userVisibleLimit, setUserVisibleLimit] = useState<number>(!isNaN(initialLimit) && initialLimit >= 24 ? initialLimit : 24);
   const [isLoadingUserBatch, setIsLoadingUserBatch] = useState(false);
 
-  // Sync the limit to URL
+  // Sync limit, sort, and media type filter to URL
   useEffect(() => {
-    if (typeof window === "undefined" || isCurated) return;
-    const currentLimit = searchParams ? searchParams.get("limit") : null;
-    
-    if (userVisibleLimit > 24 && currentLimit !== String(userVisibleLimit)) {
-      const params = new URLSearchParams(searchParams?.toString() || "");
-      params.set("limit", String(userVisibleLimit));
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-    } else if (userVisibleLimit <= 24 && currentLimit !== null) {
-      const params = new URLSearchParams(searchParams?.toString() || "");
-      params.delete("limit");
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+    if (typeof window === "undefined") return;
+
+    const currentParams = new URLSearchParams(searchParams?.toString() || "");
+    const nextParams = new URLSearchParams(searchParams?.toString() || "");
+
+    if (!isCurated) {
+      if (userVisibleLimit > 24) {
+        nextParams.set("limit", String(userVisibleLimit));
+      } else {
+        nextParams.delete("limit");
+      }
     }
-  }, [userVisibleLimit, isCurated, searchParams, pathname, router]);
+
+    if (sortBy !== "default") {
+      nextParams.set("sort", sortBy);
+    } else {
+      nextParams.delete("sort");
+    }
+
+    if (mediaFilter !== "all") {
+      nextParams.set("type", mediaFilter);
+    } else {
+      nextParams.delete("type");
+    }
+
+    if (nextParams.toString() !== currentParams.toString()) {
+      const qs = nextParams.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }
+  }, [userVisibleLimit, sortBy, mediaFilter, isCurated, searchParams, pathname, router]);
 
   const missingItems = useMemo(() => {
     if (isCurated || !list?.items || list.items.length === 0) return [];
-    // Pre-fetch 48 items ahead so they are instantly ready when the user scrolls down
-    const targetItems = isReordering ? list.items : activeItems.slice(0, userVisibleLimit + 48);
+    // Pre-fetch 48 items ahead in the active sort/filter order so posters load immediately
+    const targetItems = isReordering
+      ? list.items
+      : filteredAndSortedItems.slice(0, userVisibleLimit + 48);
     return targetItems.filter((item) => {
       const key = `${item.mediaType}-${item.tmdbId}`;
       return !itemsDetails[key];
     });
-  }, [isCurated, list?.items, activeItems, userVisibleLimit, isReordering, itemsDetails]);
+  }, [isCurated, list?.items, filteredAndSortedItems, userVisibleLimit, isReordering, itemsDetails]);
 
   // Batch fetch title details for user custom lists
   useEffect(() => {
@@ -729,7 +798,7 @@ export default function ListDetailsPage() {
               {filteredAndSortedItems.length} items
             </div>
             
-            {/* Custom Sort Dropdown or Reordering Indicator */}
+            {/* Custom Sort & Filter Dropdown or Reordering Indicator */}
             {isReordering ? (
               <div className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-amber-400/90 text-xs font-semibold tracking-wide whitespace-nowrap">
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 animate-pulse text-[#d98a59]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -741,15 +810,20 @@ export default function ListDetailsPage() {
               <div className="relative flex-1 sm:flex-none flex">
                 <button 
                   onClick={() => setIsSortOpen(!isSortOpen)}
-                  className="flex items-center justify-between sm:justify-start w-full gap-2 bg-transparent text-zinc-300 text-sm px-3 sm:px-4 py-2 hover:text-white transition-colors outline-none h-full"
+                  className="flex items-center justify-between sm:justify-start w-full gap-2 bg-transparent text-zinc-300 text-sm px-3 sm:px-4 py-2 hover:text-white transition-colors outline-none h-full cursor-pointer"
                 >
-                  <span className="truncate max-w-[120px] sm:max-w-none text-left">
-                    {sortBy === "default" ? "Default Order" : 
-                     sortBy === "rating_desc" ? "Highest Rating" :
-                     sortBy === "rating_asc" ? "Lowest Rating" :
-                     sortBy === "first_added" ? "First Added" : 
-                     sortBy === "last_added" ? "Latest Added" : 
-                     sortBy === "az" ? "A-Z" : "Z-A"}
+                  <span className="flex items-center gap-1.5 truncate max-w-[160px] sm:max-w-none text-left">
+                    {mediaFilter !== "all" && (
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#2dd4bf]">
+                        {mediaFilter === "movie" ? "Movies" : "TV"} ·
+                      </span>
+                    )}
+                    <span className="truncate">
+                      {(() => {
+                        const active = SORT_OPTIONS.find((o) => o.value === sortBy);
+                        return (active && "shortLabel" in active ? active.shortLabel : active?.label) || "Default Order";
+                      })()}
+                    </span>
                   </span>
                   <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 transition-transform flex-shrink-0 ${isSortOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
                     <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
@@ -759,12 +833,47 @@ export default function ListDetailsPage() {
                 {isSortOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsSortOpen(false)}></div>
-                    <div className="absolute right-0 left-0 sm:left-auto top-full mt-2 sm:w-56 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm shadow-[0_12px_40px_rgba(0,0,0,0.9)] py-1 z-50 animate-in fade-in zoom-in-95 duration-100 overflow-hidden">
-                      <button onClick={() => { setSortBy("default"); setIsSortOpen(false); }} className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${sortBy === "default" ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold" : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"}`}>Default Order</button>
-                      <button onClick={() => { setSortBy("rating_desc"); setIsSortOpen(false); }} className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${sortBy === "rating_desc" ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold" : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"}`}>Highest Rating</button>
-                      <button onClick={() => { setSortBy("rating_asc"); setIsSortOpen(false); }} className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${sortBy === "rating_asc" ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold" : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"}`}>Lowest Rating</button>
-                      <button onClick={() => { setSortBy("az"); setIsSortOpen(false); }} className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${sortBy === "az" ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold" : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"}`}>Alphabetical (A-Z)</button>
-                      <button onClick={() => { setSortBy("za"); setIsSortOpen(false); }} className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${sortBy === "za" ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold" : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"}`}>Alphabetical (Z-A)</button>
+                    <div className="absolute right-0 left-0 sm:left-auto top-full mt-2 sm:w-56 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm shadow-[0_12px_40px_rgba(0,0,0,0.9)] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 overflow-hidden">
+                      {!isCurated && (
+                        <div className="px-2 pb-1.5 mb-1 border-b border-zinc-800/80">
+                          <div className="grid grid-cols-3 gap-1 bg-zinc-900/70 p-0.5 rounded-lg">
+                            {(
+                              [
+                                { value: "all", label: "All" },
+                                { value: "movie", label: "Movies" },
+                                { value: "tv", label: "TV" },
+                              ] as const
+                            ).map((option) => (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => setMediaFilter(option.value)}
+                                className={`py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                                  mediaFilter === option.value
+                                    ? "bg-[#2dd4bf]/15 text-[#2dd4bf]"
+                                    : "text-zinc-400 hover:text-white"
+                                }`}
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {SORT_OPTIONS.map((option) => (
+                        <button
+                          key={option.value}
+                          onClick={() => { setSortBy(option.value); setIsSortOpen(false); }}
+                          className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${
+                            sortBy === option.value
+                              ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold"
+                              : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
                     </div>
                   </>
                 )}
