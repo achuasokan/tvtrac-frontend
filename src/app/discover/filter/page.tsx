@@ -25,15 +25,15 @@ type TmdbItem = {
 };
 
 // Custom filter dropdown component with cinema ticket-cut geometry and neon teal highlights
-function FilterDropdown({ 
-  value, 
-  options, 
-  onChange, 
+function FilterDropdown({
+  value,
+  options,
+  onChange,
   icon,
   activeCondition
-}: { 
-  value: string; 
-  options: { value: string; label: string }[]; 
+}: {
+  value: string;
+  options: { value: string; label: string }[];
   onChange: (val: string) => void;
   icon: React.ReactNode;
   activeCondition?: (val: string) => boolean;
@@ -81,16 +81,15 @@ function FilterDropdown({
     };
   }, [open]);
 
+  const updateMenuPos = () => {
+    if (!btnRef.current) return;
+    const rect = btnRef.current.getBoundingClientRect();
+    setMenuPos({ top: rect.bottom + 6, left: rect.left, width: rect.width });
+  };
+
   useEffect(() => {
-    if (open && btnRef.current) {
-      const rect = btnRef.current.getBoundingClientRect();
-      const menuWidth = Math.max(rect.width, 160);
-      let left = rect.left;
-      if (left + menuWidth > window.innerWidth - 8) {
-        left = window.innerWidth - menuWidth - 8;
-      }
-      if (left < 8) left = 8;
-      setMenuPos({ top: rect.bottom + 6, left, width: menuWidth });
+    if (open) {
+      updateMenuPos();
     }
   }, [open]);
 
@@ -99,13 +98,15 @@ function FilterDropdown({
       <button
         ref={btnRef}
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) updateMenuPos();
+          setOpen(!open);
+        }}
         title={displayLabel}
-        className={`group w-full flex items-center justify-between gap-2 px-3 py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-xs transition-all duration-200 border outline-none focus:outline-none focus:ring-0 cursor-pointer active:scale-[0.98] ${
-          isActive
-            ? "bg-zinc-900/90 border-[#2dd4bf]/70 shadow-[0_0_15px_rgba(45,212,191,0.2)] text-white ring-1 ring-[#2dd4bf]/30 font-bold"
-            : "bg-zinc-950/70 border-zinc-800/90 text-zinc-400 hover:text-white hover:bg-zinc-900/70 hover:border-zinc-700 font-semibold"
-        }`}
+        className={`group w-full flex items-center justify-between gap-2 px-3 py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-xs transition-all duration-200 border outline-none focus:outline-none focus:ring-0 cursor-pointer active:scale-[0.98] ${isActive
+          ? "bg-zinc-900/90 border-[#2dd4bf]/70 shadow-[0_0_15px_rgba(45,212,191,0.2)] text-white ring-1 ring-[#2dd4bf]/30 font-bold"
+          : "bg-zinc-950/70 border-zinc-800/90 text-zinc-400 hover:text-white hover:bg-zinc-900/70 hover:border-zinc-700 font-semibold"
+          }`}
       >
         <div className="flex items-center gap-2 min-w-0 truncate">
           <span className={`flex-shrink-0 transition-colors ${isActive ? "text-[#2dd4bf]" : "text-zinc-500 group-hover:text-zinc-300"}`}>
@@ -115,9 +116,8 @@ function FilterDropdown({
         </div>
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          className={`h-3.5 w-3.5 flex-shrink-0 transition-transform duration-200 ${
-            open ? "rotate-180 text-[#2dd4bf]" : isActive ? "text-[#2dd4bf]" : "text-zinc-500 group-hover:text-zinc-300"
-          }`}
+          className={`h-3.5 w-3.5 flex-shrink-0 transition-transform duration-200 ${open ? "rotate-180 text-[#2dd4bf]" : isActive ? "text-[#2dd4bf]" : "text-zinc-500 group-hover:text-zinc-300"
+            }`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -144,11 +144,10 @@ function FilterDropdown({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${
-                    isSelected
-                      ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold"
-                      : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"
-                  }`}
+                  className={`w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${isSelected
+                    ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold"
+                    : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"
+                    }`}
                 >
                   {opt.label}
                 </button>
@@ -162,13 +161,13 @@ function FilterDropdown({
 }
 
 // Custom filter dropdown for Range Sliders
-function FilterSliderDropdown({ 
+function FilterSliderDropdown({
   label,
   icon,
   isActive,
   children
-}: { 
-  label: string; 
+}: {
+  label: string;
   icon: React.ReactNode;
   isActive: boolean;
   children: React.ReactNode;
@@ -207,16 +206,21 @@ function FilterSliderDropdown({
     };
   }, [open]);
 
+  const updateMenuPos = () => {
+    if (!btnRef.current) return;
+    const rect = btnRef.current.getBoundingClientRect();
+    const menuWidth = Math.min(Math.max(rect.width, 260), window.innerWidth - 16);
+    let left = rect.left;
+    if (left + menuWidth > window.innerWidth - 8) {
+      left = rect.right - menuWidth;
+    }
+    if (left < 8) left = 8;
+    setMenuPos({ top: rect.bottom + 6, left, width: menuWidth });
+  };
+
   useEffect(() => {
-    if (open && btnRef.current) {
-      const rect = btnRef.current.getBoundingClientRect();
-      const menuWidth = Math.max(rect.width, 260); // Match w-64 so slider fits well
-      let left = rect.left;
-      if (left + menuWidth > window.innerWidth - 8) {
-        left = window.innerWidth - menuWidth - 8;
-      }
-      if (left < 8) left = 8;
-      setMenuPos({ top: rect.bottom + 6, left, width: menuWidth });
+    if (open) {
+      updateMenuPos();
     }
   }, [open]);
 
@@ -225,13 +229,15 @@ function FilterSliderDropdown({
       <button
         ref={btnRef}
         type="button"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          if (!open) updateMenuPos();
+          setOpen(!open);
+        }}
         title={label}
-        className={`group w-full flex items-center justify-between gap-2 px-3 py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-xs transition-all duration-200 border outline-none focus:outline-none focus:ring-0 cursor-pointer active:scale-[0.98] ${
-          isActive
-            ? "bg-zinc-900/90 border-[#2dd4bf]/70 shadow-[0_0_15px_rgba(45,212,191,0.2)] text-white ring-1 ring-[#2dd4bf]/30 font-bold"
-            : "bg-zinc-950/70 border-zinc-800/90 text-zinc-400 hover:text-white hover:bg-zinc-900/70 hover:border-zinc-700 font-semibold"
-        }`}
+        className={`group w-full flex items-center justify-between gap-2 px-3 py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-xs transition-all duration-200 border outline-none focus:outline-none focus:ring-0 cursor-pointer active:scale-[0.98] ${isActive
+          ? "bg-zinc-900/90 border-[#2dd4bf]/70 shadow-[0_0_15px_rgba(45,212,191,0.2)] text-white ring-1 ring-[#2dd4bf]/30 font-bold"
+          : "bg-zinc-950/70 border-zinc-800/90 text-zinc-400 hover:text-white hover:bg-zinc-900/70 hover:border-zinc-700 font-semibold"
+          }`}
       >
         <div className="flex items-center gap-2 min-w-0 truncate">
           <span className={`flex-shrink-0 transition-colors ${isActive ? "text-[#2dd4bf]" : "text-zinc-500 group-hover:text-zinc-300"}`}>
@@ -241,9 +247,8 @@ function FilterSliderDropdown({
         </div>
         <svg
           xmlns="http://www.w3.org/2000/svg"
-          className={`h-3.5 w-3.5 flex-shrink-0 transition-transform duration-200 ${
-            open ? "rotate-180 text-[#2dd4bf]" : isActive ? "text-[#2dd4bf]" : "text-zinc-500 group-hover:text-zinc-300"
-          }`}
+          className={`h-3.5 w-3.5 flex-shrink-0 transition-transform duration-200 ${open ? "rotate-180 text-[#2dd4bf]" : isActive ? "text-[#2dd4bf]" : "text-zinc-500 group-hover:text-zinc-300"
+            }`}
           fill="none"
           viewBox="0 0 24 24"
           stroke="currentColor"
@@ -303,11 +308,11 @@ export default function AdvancedFilterPage() {
     const param = getParam("type", "tv");
     return param === "movie" || param === "anime" ? param : "tv";
   });
-  
+
   const currentYear = new Date().getFullYear();
   const initialYearFrom = parseInt(getParam("yearFrom", "1900"));
   const initialYearTo = parseInt(getParam("yearTo", currentYear.toString()));
-  
+
   const [yearRange, setYearRange] = useState<[number, number]>([initialYearFrom, initialYearTo]);
   const [debouncedYearRange, setDebouncedYearRange] = useState<[number, number]>([initialYearFrom, initialYearTo]);
 
@@ -324,7 +329,7 @@ export default function AdvancedFilterPage() {
   const [status, setStatus] = useState<string>(getParam("status")); // Only for TV
   const [minRating, setMinRating] = useState<string>(getParam("minRating", "0")); // Default Any Rating
   const [maturity, setMaturity] = useState<string>(getParam("maturity"));
-  
+
   // UI State
   const [showFilters, setShowFilters] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -360,7 +365,7 @@ export default function AdvancedFilterPage() {
     queryKey: ['filter-results', type, debouncedYearRange[0], debouncedYearRange[1], genre, language, provider, status, minRating, maturity, debouncedQuery],
     queryFn: async ({ pageParam = 1 }) => {
       let response;
-      
+
       if (debouncedQuery.trim() !== "") {
         response = await tmdbService.search(debouncedQuery, pageParam.toString());
       } else {
@@ -369,7 +374,7 @@ export default function AdvancedFilterPage() {
           page: pageParam.toString(),
           sort_by: "popularity.desc"
         };
-        
+
         if (minRating !== "0") {
           params["vote_average.gte"] = minRating;
           params["vote_count.gte"] = "10";
@@ -411,10 +416,10 @@ export default function AdvancedFilterPage() {
             }
           } else {
             params["with_watch_providers"] = provider;
-            
+
             const indianProviders = ["122", "220", "232", "237", "309", "532", "319", "559"];
             const indianLangs = ["hi", "ml", "ta", "te", "kn", "bn", "mr", "pa", "ur", "gu"];
-            
+
             const phProviders = ["158", "118", "430", "581", "159"];
             const phLangs = ["tl"];
 
@@ -436,13 +441,13 @@ export default function AdvancedFilterPage() {
         response = await tmdbService.discoverAdvanced(params);
       }
 
-      const filtered = response.results?.filter((item: any) => 
-        item.poster_path && 
+      const filtered = response.results?.filter((item: any) =>
+        item.poster_path &&
         item.media_type !== "person" &&
         (debouncedQuery.trim() === "" || (item.media_type === (type === "anime" ? "tv" : type) || !item.media_type))
       ) || [];
       const mapped = filtered.map((item: any) => ({ ...item, media_type: item.media_type || (type === "anime" ? "tv" : type) }));
-      
+
       return {
         results: mapped,
         nextPage: response.page < response.total_pages ? response.page + 1 : undefined,
@@ -472,11 +477,11 @@ export default function AdvancedFilterPage() {
   const handleToggleWatchlist = async (e: React.MouseEvent, item: TmdbItem) => {
     e.stopPropagation();
     if (!user) return router.push("/login");
-    
+
     const isShow = item.media_type === 'tv';
     const watchlist = isShow ? user.watchlistShows || [] : user.watchlistMovies || [];
     const isAdded = watchlist.includes(item.id.toString());
-    
+
     setTogglingId(item.id);
     try {
       await toggleWatchlistMutation.mutateAsync({
@@ -494,7 +499,7 @@ export default function AdvancedFilterPage() {
   // Sync filters to URL without reloading page
   useEffect(() => {
     if (typeof window === "undefined") return;
-    
+
     const params = new URLSearchParams();
     if (type !== "tv") params.set("type", type);
     if (debouncedYearRange[0] > 1900) params.set("yearFrom", debouncedYearRange[0].toString());
@@ -505,7 +510,7 @@ export default function AdvancedFilterPage() {
     if (status && (type === "tv" || type === "anime")) params.set("status", status);
     if (minRating !== "0") params.set("minRating", minRating);
     if (maturity) params.set("maturity", maturity);
-    
+
     const queryString = params.toString() ? `?${params.toString()}` : "";
     if (window.location.search !== queryString) {
       window.history.replaceState(null, "", `${window.location.pathname}${queryString}`);
@@ -584,48 +589,48 @@ export default function AdvancedFilterPage() {
     { id: "4", name: "Canceled" },
     { id: "5", name: "Pilot" }
   ];
-  
+
   // Genres change based on type
   const genres = type === "anime"
     ? ANIME_GENRES
     : type === "tv" ? [
-    { id: "10759", name: "Action & Adventure" },
-    { id: "16", name: "Animation" },
-    { id: "35", name: "Comedy" },
-    { id: "80", name: "Crime" },
-    { id: "99", name: "Documentary" },
-    { id: "18", name: "Drama" },
-    { id: "10751", name: "Family" },
-    { id: "10762", name: "Kids" },
-    { id: "9648", name: "Mystery" },
-    { id: "10763", name: "News" },
-    { id: "10764", name: "Reality" },
-    { id: "10765", name: "Sci-Fi & Fantasy" },
-    { id: "10766", name: "Soap" },
-    { id: "10767", name: "Talk" },
-    { id: "10768", name: "War & Politics" },
-    { id: "37", name: "Western" }
-  ] : [
-    { id: "28", name: "Action" },
-    { id: "12", name: "Adventure" },
-    { id: "16", name: "Animation" },
-    { id: "35", name: "Comedy" },
-    { id: "80", name: "Crime" },
-    { id: "99", name: "Documentary" },
-    { id: "18", name: "Drama" },
-    { id: "10751", name: "Family" },
-    { id: "14", name: "Fantasy" },
-    { id: "36", name: "History" },
-    { id: "27", name: "Horror" },
-    { id: "10402", name: "Music" },
-    { id: "9648", name: "Mystery" },
-    { id: "10749", name: "Romance" },
-    { id: "878", name: "Science Fiction" },
-    { id: "10770", name: "TV Movie" },
-    { id: "53", name: "Thriller" },
-    { id: "10752", name: "War" },
-    { id: "37", name: "Western" }
-  ];
+      { id: "10759", name: "Action & Adventure" },
+      { id: "16", name: "Animation" },
+      { id: "35", name: "Comedy" },
+      { id: "80", name: "Crime" },
+      { id: "99", name: "Documentary" },
+      { id: "18", name: "Drama" },
+      { id: "10751", name: "Family" },
+      { id: "10762", name: "Kids" },
+      { id: "9648", name: "Mystery" },
+      { id: "10763", name: "News" },
+      { id: "10764", name: "Reality" },
+      { id: "10765", name: "Sci-Fi & Fantasy" },
+      { id: "10766", name: "Soap" },
+      { id: "10767", name: "Talk" },
+      { id: "10768", name: "War & Politics" },
+      { id: "37", name: "Western" }
+    ] : [
+      { id: "28", name: "Action" },
+      { id: "12", name: "Adventure" },
+      { id: "16", name: "Animation" },
+      { id: "35", name: "Comedy" },
+      { id: "80", name: "Crime" },
+      { id: "99", name: "Documentary" },
+      { id: "18", name: "Drama" },
+      { id: "10751", name: "Family" },
+      { id: "14", name: "Fantasy" },
+      { id: "36", name: "History" },
+      { id: "27", name: "Horror" },
+      { id: "10402", name: "Music" },
+      { id: "9648", name: "Mystery" },
+      { id: "10749", name: "Romance" },
+      { id: "878", name: "Science Fiction" },
+      { id: "10770", name: "TV Movie" },
+      { id: "53", name: "Thriller" },
+      { id: "10752", name: "War" },
+      { id: "37", name: "Western" }
+    ];
 
   const platformOptions = useMemo(() => [
     { value: "", label: "Any Platform" },
@@ -697,11 +702,11 @@ export default function AdvancedFilterPage() {
 
         <div className="max-w-7xl mx-auto px-4 py-3 sm:py-3.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            
+
             {/* Title & Back Button */}
             <div className="flex items-center gap-2.5 sm:gap-3">
-              <button 
-                onClick={() => router.push("/discover")} 
+              <button
+                onClick={() => router.push("/discover")}
                 aria-label="Back to Discover"
                 className="group flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 border border-zinc-800/90 text-zinc-400 hover:text-white hover:border-[#2dd4bf]/50 hover:bg-zinc-850 hover:shadow-[0_0_15px_rgba(45,212,191,0.18)] active:scale-95 transition-all duration-200 cursor-pointer"
               >
@@ -709,54 +714,45 @@ export default function AdvancedFilterPage() {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                 </svg>
               </button>
-              
+
               <div className="flex items-center gap-2.5 sm:gap-3">
                 <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
                   Filter
                 </h1>
-                {totalResults !== null && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900/80 border border-zinc-800 text-[10px] sm:text-xs text-zinc-400 font-medium shadow-inner">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#2dd4bf] animate-pulse" />
-                    {totalResults.toLocaleString()} results
-                  </span>
-                )}
               </div>
             </div>
 
             {/* Top Bar Actions */}
             <div className="flex items-center gap-2.5 self-start sm:self-auto w-full sm:w-auto justify-between sm:justify-start">
-              
+
               {/* Type Toggle */}
               <div className="flex bg-zinc-950/90 p-1 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/90 shadow-inner backdrop-blur-md">
-                <button 
+                <button
                   type="button"
-                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${
-                    type === 'tv' 
-                      ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black' 
-                      : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
-                  }`}
+                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'tv'
+                    ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black'
+                    : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
+                    }`}
                   onClick={() => { setType('tv'); setGenre(''); setStatus(''); setMaturity(''); }}
                 >
                   TV Shows
                 </button>
-                <button 
+                <button
                   type="button"
-                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${
-                    type === 'movie' 
-                      ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black' 
-                      : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
-                  }`}
+                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'movie'
+                    ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black'
+                    : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
+                    }`}
                   onClick={() => { setType('movie'); setGenre(''); setStatus(''); setMaturity(''); }}
                 >
                   Movies
                 </button>
-                <button 
+                <button
                   type="button"
-                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${
-                    type === 'anime' 
-                      ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black' 
-                      : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
-                  }`}
+                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'anime'
+                    ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black'
+                    : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
+                    }`}
                   onClick={() => { setType('anime'); setGenre(''); setStatus(''); setMaturity(''); }}
                 >
                   Anime
@@ -764,23 +760,21 @@ export default function AdvancedFilterPage() {
               </div>
 
               {/* Filters Toggle Button */}
-              <button 
+              <button
                 type="button"
                 onClick={() => setShowFilters(!showFilters)}
-                className={`cursor-pointer flex items-center gap-2 text-xs font-black px-3.5 py-2 sm:px-4 sm:py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm transition-all duration-200 active:scale-95 outline-none focus:outline-none focus:ring-0 ${
-                  showFilters || activeFilterCount > 0 
-                    ? 'bg-gradient-to-r from-[#2dd4bf] to-[#14b8a6] text-black shadow-[0_0_20px_rgba(45,212,191,0.35)] border border-[#2dd4bf]' 
-                    : 'bg-zinc-900/90 hover:bg-zinc-850 text-zinc-300 hover:text-white border border-zinc-800 hover:border-[#2dd4bf]/40 hover:shadow-[0_0_15px_rgba(45,212,191,0.12)]'
-                }`}
+                className={`cursor-pointer flex items-center gap-2 text-xs font-black px-3.5 py-2 sm:px-4 sm:py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm transition-all duration-200 active:scale-95 outline-none focus:outline-none focus:ring-0 ${showFilters || activeFilterCount > 0
+                  ? 'bg-gradient-to-r from-[#2dd4bf] to-[#14b8a6] text-black shadow-[0_0_20px_rgba(45,212,191,0.35)] border border-[#2dd4bf]'
+                  : 'bg-zinc-900/90 hover:bg-zinc-850 text-zinc-300 hover:text-white border border-zinc-800 hover:border-[#2dd4bf]/40 hover:shadow-[0_0_15px_rgba(45,212,191,0.12)]'
+                  }`}
               >
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                 </svg>
                 <span>Filters</span>
                 {activeFilterCount > 0 && (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
-                    showFilters || activeFilterCount > 0 ? 'bg-black text-[#2dd4bf]' : 'bg-[#2dd4bf] text-black'
-                  }`}>
+                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${showFilters || activeFilterCount > 0 ? 'bg-black text-[#2dd4bf]' : 'bg-[#2dd4bf] text-black'
+                    }`}>
                     {activeFilterCount}
                   </span>
                 )}
@@ -794,7 +788,7 @@ export default function AdvancedFilterPage() {
           {/* Collapsible Filter Grid */}
           {showFilters && (
             <div className="pt-3.5 border-t border-zinc-800/60 mt-3.5 animate-in fade-in slide-in-from-top-2 duration-200">
-              
+
               {/* Compact Search Box */}
               <div className="mb-3.5 w-full sm:max-w-xs relative flex items-center">
                 <div className="group relative w-full flex items-center bg-black  border border-zinc-800/80 focus-within:border-[#2dd4bf]/70 focus-within:shadow-[0_0_15px_rgba(45,212,191,0.15)] rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm transition-all duration-300">
@@ -827,7 +821,7 @@ export default function AdvancedFilterPage() {
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-3 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3">
-                
+
                 {/* Platform Filter */}
                 <FilterDropdown
                   value={provider}
@@ -866,8 +860,8 @@ export default function AdvancedFilterPage() {
 
                 {/* Year Range Slider */}
                 <FilterSliderDropdown
-                  label={yearRange[0] === 1900 && yearRange[1] === currentYear 
-                    ? "Any Era" 
+                  label={yearRange[0] === 1900 && yearRange[1] === currentYear
+                    ? "Any Era"
                     : `${yearRange[0]} - ${yearRange[1]}`}
                   isActive={yearRange[0] > 1900 || yearRange[1] < currentYear}
                   icon={
@@ -940,7 +934,7 @@ export default function AdvancedFilterPage() {
                         <strong className="text-white font-bold">{activeFilterCount}</strong> active {activeFilterCount === 1 ? 'filter' : 'filters'} applied
                       </span>
                     </div>
-                    <button 
+                    <button
                       onClick={() => { setYearRange([1900, currentYear]); setGenre(''); setLanguage(''); setProvider(''); setStatus(''); setMinRating('0'); setMaturity(''); }}
                       className="inline-flex items-center gap-1.5 text-xs font-bold text-red-400 hover:text-red-300 py-1.5 px-3 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 hover:border-red-500/40 shadow-[0_0_12px_rgba(239,68,68,0.12)] active:scale-95 transition-all cursor-pointer"
                     >
@@ -972,7 +966,7 @@ export default function AdvancedFilterPage() {
             </svg>
             <h3 className="text-xl font-bold text-white mb-2">Connection Failed</h3>
             <p className="text-zinc-400 mb-6">{errorMsg}</p>
-            <button 
+            <button
               onClick={() => refetch()}
               className="bg-white text-black font-bold py-2 px-6 rounded-md hover:bg-zinc-200 transition-colors"
             >
@@ -984,8 +978,8 @@ export default function AdvancedFilterPage() {
             <InfiniteScroll hasMore={!!hasNextPage} isLoading={isFetchingMore} onLoadMore={() => fetchNextPage()}>
               <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-3 sm:gap-4 mb-8">
                 {results.map((item, idx) => (
-                  <motion.div 
-                    key={`${item.id}-${idx}`} 
+                  <motion.div
+                    key={`${item.id}-${idx}`}
                     initial={{ opacity: 0, y: 18, scale: 0.96 }}
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     transition={{
@@ -993,12 +987,12 @@ export default function AdvancedFilterPage() {
                       delay: Math.min((idx % 14) * 0.03, 0.35),
                       ease: [0.21, 0.47, 0.32, 0.98]
                     }}
-                    className="group cursor-pointer flex flex-col gap-2" 
+                    className="group cursor-pointer flex flex-col gap-2"
                     onClick={() => router.push(`/title/${item.media_type}/${item.id}`)}
                   >
                     <div className="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800/50 shadow-lg group-hover:scale-105 group-hover:shadow-2xl transition-all duration-300">
                       <img src={`https://image.tmdb.org/t/p/w500${item.poster_path}`} alt={item.title || item.name} className="w-full h-full object-cover animate-in fade-in duration-300" />
-                      
+
                       {item.vote_average ? (
                         <div className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 bg-black/70 backdrop-blur-md px-1.5 py-0.5 rounded border border-white/10 flex items-center gap-1 z-10">
                           <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3 text-yellow-500" viewBox="0 0 20 20" fill="currentColor">
@@ -1007,27 +1001,26 @@ export default function AdvancedFilterPage() {
                           <span className="text-[9px] sm:text-[10px] font-bold text-white">{item.vote_average.toFixed(1)}</span>
                         </div>
                       ) : null}
-                      
+
                       {/* Hover Overlay */}
                       <div className="absolute inset-0 bg-black/60 opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-                      
+
                       {/* Add Button - Always visible on mobile, hover-only on desktop */}
                       {(() => {
                         const isShow = item.media_type === 'tv';
                         const watchlist = isShow ? user?.watchlistShows || [] : user?.watchlistMovies || [];
                         const isAdded = watchlist.includes(item.id.toString());
                         const isToggling = togglingId === item.id;
-                        
+
                         return (
-                          <button 
+                          <button
                             type="button"
                             disabled={isToggling}
                             onClick={(e) => handleToggleWatchlist(e, item)}
-                            className={`absolute top-2 right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-all duration-300 z-20 shadow-lg md:opacity-0 md:scale-75 md:group-hover:opacity-100 md:group-hover:scale-100 ${
-                              isAdded 
-                                ? 'bg-green-500 hover:bg-green-600 text-white' 
-                                : 'bg-white/90 hover:bg-white text-black'
-                            }`}
+                            className={`absolute top-2 right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-all duration-300 z-20 shadow-lg md:opacity-0 md:scale-75 md:group-hover:opacity-100 md:group-hover:scale-100 ${isAdded
+                              ? 'bg-green-500 hover:bg-green-600 text-white'
+                              : 'bg-white/90 hover:bg-white text-black'
+                              }`}
                             title={isAdded ? "Remove from Watchlist" : "Add to Watchlist"}
                           >
                             {isToggling ? (
@@ -1045,7 +1038,7 @@ export default function AdvancedFilterPage() {
                         );
                       })()}
                     </div>
-  
+
                     <div>
                       <h3 className="text-[11px] sm:text-xs font-bold text-zinc-200 truncate group-hover:text-white transition-colors">{item.title || item.name}</h3>
                       <div className="flex items-center gap-1 sm:gap-2 mt-0.5">
