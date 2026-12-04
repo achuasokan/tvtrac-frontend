@@ -1,5 +1,6 @@
 import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
 import { authService } from '@/services/auth.service';
+import { setSessionHint, clearSessionHint } from '@/lib/sessionHint';
 
 export interface User {
   id: string;
@@ -63,10 +64,12 @@ const authSlice = createSlice({
     setUser: (state, action: PayloadAction<User>) => {
       state.user = action.payload;
       state.isLoading = false;
+      setSessionHint();
     },
     clearUser: (state) => {
       state.user = null;
       state.isLoading = false;
+      clearSessionHint();
       if (typeof window !== 'undefined') {
         localStorage.removeItem('tvtrac_active_import_job_id');
       }
@@ -81,11 +84,13 @@ const authSlice = createSlice({
     builder.addCase(fetchCurrentUser.fulfilled, (state, action) => {
       state.isLoading = false;
       state.user = action.payload;
+      setSessionHint();
     });
     builder.addCase(fetchCurrentUser.rejected, (state, action) => {
       state.isLoading = false;
       state.user = null;
       state.error = action.payload as string;
+      clearSessionHint();
     });
 
     // logoutUser
@@ -95,6 +100,7 @@ const authSlice = createSlice({
     builder.addCase(logoutUser.fulfilled, (state) => {
       state.isLoading = false;
       state.user = null;
+      clearSessionHint();
       if (typeof window !== 'undefined') {
         localStorage.removeItem('tvtrac_active_import_job_id');
       }
@@ -103,6 +109,7 @@ const authSlice = createSlice({
       state.isLoading = false;
       // even if logout fails, we can clear the user state locally
       state.user = null;
+      clearSessionHint();
       if (typeof window !== 'undefined') {
         localStorage.removeItem('tvtrac_active_import_job_id');
       }

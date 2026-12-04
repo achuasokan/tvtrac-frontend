@@ -55,7 +55,7 @@ export function BottomNav() {
   const pathname = usePathname();
   const { user, isLoading } = useSelector((state: RootState) => state.auth);
 
-  if (isLoading || !user || pathname === "/shorts") {
+  if (isLoading || !user || pathname === "/" || pathname === "/offline" || pathname === "/shorts") {
     return null;
   }
 
