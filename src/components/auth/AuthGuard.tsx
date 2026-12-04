@@ -31,13 +31,14 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       }
       // If user IS logged in and sitting on the login page -> redirect to discover
       if (user && isPublicPath && pathname === "/") {
-        router.push("/discover");
+        router.replace("/discover");
       }
     }
   }, [user, isLoading, isPublicPath, pathname, router]);
 
-  // Show a full-screen sleek loader while checking authentication state
-  if (isLoading && !isPublicPath) {
+  // Show a full-screen sleek loader while checking authentication state on protected routes,
+  // or on "/" when a persisted user session is being verified/redirected (prevents landing page flash)
+  if ((isLoading && !isPublicPath) || (user && pathname === "/")) {
     return (
       <div className="min-h-screen w-full flex flex-col items-center justify-center bg-black">
         <IconLoader size={64} />

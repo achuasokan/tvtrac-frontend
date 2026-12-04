@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { clearSessionHint, setSessionHint } from '@/lib/sessionHint';
 
 export const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api',
@@ -27,7 +28,11 @@ api.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      !originalRequest._retry &&
+      !originalRequest.url?.includes('/auth/refresh')
+    ) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -42,21 +47,30 @@ api.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        // Call the refresh endpoint
-        await api.post('/auth/refresh');
-        
+        // Call the refresh endpoint (returns { user } so /auth/me doesn't need a second round-trip)
+        const refreshResponse = await api.post('/auth/refresh');
+        setSessionHint();
+
         processQueue(null);
-        
+
+        if (originalRequest.url?.includes('/auth/me') && refreshResponse.data?.user) {
+          return {
+            ...refreshResponse,
+            data: { user: refreshResponse.data.user },
+          };
+        }
+
         // Retry the original request
         return api(originalRequest);
       } catch (refreshError) {
         processQueue(refreshError);
-        
+        clearSessionHint();
+
         // If refresh fails, log the user out
         const { store } = await import('@/store');
         const { clearUser } = await import('@/store/slices/authSlice');
         store.dispatch(clearUser());
-        
+
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

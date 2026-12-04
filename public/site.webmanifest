@@ -2,7 +2,7 @@
     "name": "tvtrac",
     "short_name": "tvtrac",
     "description": "",
-    "start_url": "/",
+    "start_url": "/discover",
     "scope": "/",
     "display": "standalone",
     "orientation": "portrait-primary",

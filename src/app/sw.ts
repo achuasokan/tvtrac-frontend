@@ -2,7 +2,7 @@
 
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { Serwist, CacheFirst, NetworkFirst, StaleWhileRevalidate, CacheableResponsePlugin, ExpirationPlugin } from "serwist";
+import { Serwist, CacheFirst, NetworkFirst, NetworkOnly, StaleWhileRevalidate, CacheableResponsePlugin, ExpirationPlugin } from "serwist";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -19,15 +19,13 @@ const serwist = new Serwist({
   navigationPreload: false,
   runtimeCaching: [
     {
+      matcher: /^https?:\/\/.*\/auth\/.*/i,
+      handler: new NetworkOnly(),
+    },
+    {
       matcher: /^https?:\/\/.*\/api\/.*/i,
       handler: new NetworkFirst({
         cacheName: "backend-user-data",
-      }),
-    },
-    {
-      matcher: /^https?:\/\/.*\/auth\/.*/i,
-      handler: new NetworkFirst({
-        cacheName: "backend-auth",
       }),
     },
     {
