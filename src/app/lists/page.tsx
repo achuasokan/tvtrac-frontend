@@ -37,16 +37,16 @@ export default function ListsPage() {
 
   return (
     <div className="min-h-screen bg-black pb-24">
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-12">
+      <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-8 sm:space-y-12">
         
         {/* Featured Lists Section */}
         <section>
-          <div className="mb-6">
-            <h2 className="text-2xl font-black text-white tracking-tight">Featured Lists</h2>
+          <div className="mb-4 sm:mb-6">
+            <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Featured Lists</h2>
             <p className="text-zinc-400 text-xs sm:text-sm">Curated collections by tvtrac</p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {FEATURED_LISTS.map((curatedList, idx) => (
               <motion.div
                 key={curatedList.id}
@@ -57,6 +57,7 @@ export default function ListsPage() {
                   delay: idx * 0.05,
                   ease: [0.21, 0.47, 0.32, 0.98]
                 }}
+                className="w-[72vw] sm:w-auto flex-shrink-0 snap-start"
               >
                 <CuratedListCard curatedList={curatedList} />
               </motion.div>
@@ -66,8 +67,8 @@ export default function ListsPage() {
 
         {/* My Lists Section */}
         <section>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-white">My Lists</h2>
+          <div className="flex items-center justify-between mb-4 sm:mb-6">
+            <h2 className="text-xl sm:text-2xl font-bold text-white">My Lists</h2>
             <button
               onClick={() => setIsCreateModalOpen(true)}
               className="cursor-pointer flex items-center gap-1.5 bg-white text-black px-3.5 py-1.5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm text-sm font-bold hover:bg-zinc-200 transition-all shadow-lg active:scale-95"
@@ -80,13 +81,13 @@ export default function ListsPage() {
           </div>
 
         {isLoading && lists.length === 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="w-full aspect-video rounded-2xl bg-zinc-800/50 animate-pulse border border-zinc-800" />
+              <div key={i} className="w-full aspect-[4/3] sm:aspect-video rounded-2xl bg-zinc-800/50 animate-pulse border border-zinc-800" />
             ))}
           </div>
         ) : lists.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
             {lists.map((list, idx) => (
               <motion.div
                 key={list.id}
