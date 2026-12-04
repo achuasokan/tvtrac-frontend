@@ -5,15 +5,15 @@ import { RootState } from "@/store";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Compass, BookmarkCheck, Flame, ListVideo, User } from "lucide-react";
+import { Home, BookmarkCheck, Flame, ListVideo, User } from "lucide-react";
 
 const BRAND_COLOR = "#2dd4bf"; // Neon Teal (Green + Blue mix)
 
 const navItems = [
-  { name: "Discover", href: "/discover", icon: Compass, match: "/discover" },
+  { name: "Home", href: "/discover", icon: Home, match: "/discover" },
   { name: "Shorts", href: "/shorts", icon: Flame, match: "/shorts" },
   { name: "Watchlist", href: "/watchlist", icon: BookmarkCheck, match: "/watchlist" },
-  { name: "My List", href: "/lists", icon: ListVideo, match: "/lists" },
+  { name: "Lists", href: "/lists", icon: ListVideo, match: "/lists" },
   { name: "Profile", href: "/profile", icon: User, match: "/profile" },
 ];
 

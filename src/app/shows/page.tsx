@@ -66,9 +66,9 @@ export default function ShowsPage() {
                     {activeTab === 'watchlist' && hasShows && (
                         <div className="flex gap-2 overflow-x-auto max-w-full px-4 pb-2 no-scrollbar hide-scrollbar [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                             {[
-                                { id: 'watch-next', label: 'Watch Next' },
-                                { id: 'havent-watched-for-a-while', label: "Haven't Watched" },
-                                { id: 'havent-started', label: "Haven't Started" },
+                                { id: 'watch-next', label: 'Up Next' },
+                                { id: 'havent-watched-for-a-while', label: 'Paused' },
+                                { id: 'havent-started', label: 'Not Started' },
                                 { id: 'history', label: 'History' },
                             ].map(sub => (
                                 <button
