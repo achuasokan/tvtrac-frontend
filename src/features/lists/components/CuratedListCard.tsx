@@ -91,11 +91,11 @@ export function CuratedListCard({ curatedList }: CuratedListCardProps) {
       </div>
 
       {/* Card Content Overlay */}
-      <div className="absolute bottom-3.5 left-4 right-4 z-20 pointer-events-none">
-        <h3 className="text-white font-extrabold text-xl sm:text-2xl truncate tracking-tight drop-shadow-md group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-[#fed7b8] transition-all duration-300">
+      <div className="absolute bottom-3 left-3.5 right-3.5 sm:bottom-3.5 sm:left-4 sm:right-4 z-20 pointer-events-none">
+        <h3 className="text-white font-extrabold text-base sm:text-xl md:text-2xl truncate tracking-tight drop-shadow-md group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-[#fed7b8] transition-all duration-300">
           {curatedList.name}
         </h3>
-        <p className="text-zinc-400 text-xs font-medium mt-0.5 tracking-wide group-hover:text-zinc-300 transition-colors">
+        <p className="text-zinc-400 text-[11px] sm:text-xs font-medium mt-0.5 tracking-wide group-hover:text-zinc-300 transition-colors">
           {curatedList.totalCount} titles
         </p>
       </div>

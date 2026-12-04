@@ -43,8 +43,10 @@ export function ListCard({ list, onDelete, onEdit }: ListCardProps) {
 
   const posters = postersData || [];
 
+  const itemCount = list.items?.length || 0;
+
   return (
-    <div className="group relative isolate w-full aspect-video rounded-2xl bg-zinc-950 border border-zinc-800/80 shadow-xl hover:shadow-[0_8px_30px_rgba(254,215,184,0.15)] hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer">
+    <div className="group relative isolate w-full aspect-[4/3] sm:aspect-video rounded-2xl bg-zinc-950 border border-zinc-800/80 shadow-xl hover:shadow-[0_8px_30px_rgba(254,215,184,0.15)] hover:-translate-y-1 transition-all duration-300 overflow-hidden cursor-pointer">
       
       {/* Sci-Fi Fading Border Glow - Always Visible & Fills Corners */}
       <div 
@@ -97,26 +99,29 @@ export function ListCard({ list, onDelete, onEdit }: ListCardProps) {
 
       <Link href={`/lists/${list.id}`} className="absolute inset-0 z-10" aria-label={`View ${list.name}`} />
 
-      {/* List Name Inside Image */}
-      <div className="absolute bottom-4 left-4 right-4 z-20 pointer-events-none">
-        <h3 className="text-white font-black text-xl md:text-2xl truncate drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-[#fed7b8] transition-all duration-300">
+      {/* List Name & Count Inside Image */}
+      <div className="absolute bottom-2.5 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-20 pointer-events-none">
+        <h3 className="text-white font-black text-sm sm:text-xl md:text-2xl truncate drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-[#fed7b8] transition-all duration-300">
           {list.name}
         </h3>
+        <p className="text-zinc-400 text-[10px] sm:text-xs font-medium mt-0.5 tracking-wide">
+          {itemCount} {itemCount === 1 ? "title" : "titles"}
+        </p>
       </div>
 
       {/* 3-Dot Options Menu */}
       {(onDelete || onEdit) && (
-        <div className="absolute top-3 right-3 z-30" onMouseLeave={() => setIsMenuOpen(false)}>
+        <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-30" onMouseLeave={() => setIsMenuOpen(false)}>
           <button 
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
               setIsMenuOpen(!isMenuOpen);
             }}
-            className="cursor-pointer text-white p-1.5 rounded-full bg-black/40 hover:bg-black/80 backdrop-blur-md transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 shadow-lg border border-white/10"
+            className="cursor-pointer text-white p-1 sm:p-1.5 rounded-full bg-black/50 hover:bg-black/80 backdrop-blur-md transition-all md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 shadow-lg border border-white/10"
             aria-label="Options"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 12h.01M12 12h.01M19 12h.01M6 12a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0zm7 0a1 1 0 11-2 0 1 1 0 012 0z" />
             </svg>
           </button>

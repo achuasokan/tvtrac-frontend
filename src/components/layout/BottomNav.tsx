@@ -5,16 +5,15 @@ import { RootState } from "@/store";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Tv, Film, Flame, Search, Bookmark, User } from "lucide-react";
+import { Home, BookmarkCheck, Flame, ListVideo, User } from "lucide-react";
 
 const BRAND_COLOR = "#2dd4bf"; // Neon Teal (Green + Blue mix)
 
 const navItems = [
-  { name: "Shows", href: "/shows", icon: Tv, match: "/shows" },
-  { name: "Movies", href: "/movies", icon: Film, match: "/movies" },
-  { name: "Discover", href: "/discover", icon: Search, match: "/discover" },
+  { name: "Home", href: "/discover", icon: Home, match: "/discover" },
   { name: "Shorts", href: "/shorts", icon: Flame, match: "/shorts" },
-  { name: "My List", href: "/lists", icon: Bookmark, match: "/lists" },
+  { name: "Watchlist", href: "/watchlist", icon: BookmarkCheck, match: "/watchlist" },
+  { name: "Lists", href: "/lists", icon: ListVideo, match: "/lists" },
   { name: "Profile", href: "/profile", icon: User, match: "/profile" },
 ];
 
@@ -60,6 +59,13 @@ export function BottomNav() {
   }
 
   const isItemActive = (match: string, currentPath: string) => {
+    if (match === "/watchlist") {
+      return (
+        currentPath.startsWith("/watchlist") ||
+        currentPath.startsWith("/shows") ||
+        currentPath.startsWith("/movies")
+      );
+    }
     if (match === "/discover" || match === "/profile" || match === "/shorts") {
       return currentPath === match;
     }
@@ -67,9 +73,9 @@ export function BottomNav() {
   };
 
   return (
-    <div className="fixed -bottom-1 left-0 w-full z-50 pointer-events-none">
-      <div className="w-full bg-black/60 backdrop-blur-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.3)] pointer-events-auto pb-1 sm:pb-1.5">
-        <div className="max-w-md mx-auto flex items-center justify-around px-2 sm:px-4 py-1.5 sm:py-2">
+    <div className="fixed bottom-0 left-0 w-full z-50 pointer-events-none">
+      <div className="w-full bg-black/70 backdrop-blur-2xl border-t border-white/5 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] pointer-events-auto pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+        <div className="max-w-md mx-auto flex items-center justify-around px-3 sm:px-4 pt-2 pb-1">
           {navItems.map((item) => {
             const isActive = isItemActive(item.match, pathname);
             const Icon = item.icon;
@@ -78,25 +84,22 @@ export function BottomNav() {
               <Link
                 key={item.name}
                 href={item.href}
-                className="group relative flex flex-col items-center justify-center gap-0.5 cursor-pointer min-w-[44px]"
+                className="group relative flex flex-col items-center justify-center gap-1 cursor-pointer min-w-[56px]"
               >
-                {/* Icon with hover: scale + brighten, active: scale + brand color */}
+                {/* Icon with hover: scale + brighten, active: crisp stroke + brand color */}
                 <motion.div
-                  whileHover={!isActive ? { scale: 1.15, color: "#e4e4e7" } : {}}
+                  whileHover={!isActive ? { scale: 1.12, color: "#e4e4e7" } : {}}
                   animate={{
-                    scale: isActive ? 1.15 : 1,
-                    color: isActive ? BRAND_COLOR : "#52525b",
+                    scale: isActive ? 1.1 : 1,
+                    color: isActive ? BRAND_COLOR : "#71717a",
                   }}
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   className="relative flex items-center justify-center"
                 >
                   <Icon
-                    size={20}
-                    strokeWidth={isActive ? 0 : 1.8}
-                    style={{
-                      fill: isActive ? BRAND_COLOR : "none",
-                      transition: "fill 0.25s ease",
-                    }}
+                    size={21}
+                    strokeWidth={isActive ? 2.3 : 1.75}
+                    fill="none"
                   />
                 </motion.div>
 
