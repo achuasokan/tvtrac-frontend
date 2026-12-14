@@ -18,9 +18,10 @@ interface ListItemCardProps {
   isSelected?: boolean;
   onToggleSelect?: (key: string) => void;
   index?: number;
+  viewMode?: "grid" | "list";
 }
 
-export function ListItemCard({ item, listId, details, isEditing, isReordering, isSelected, onToggleSelect, index }: ListItemCardProps) {
+export function ListItemCard({ item, listId, details, isEditing, isReordering, isSelected, onToggleSelect, index, viewMode = "grid" }: ListItemCardProps) {
   const dispatch = useDispatch<AppDispatch>();
   const [showConfirm, setShowConfirm] = useState(false);
   const [isImgLoaded, setIsImgLoaded] = useState(false);
@@ -46,34 +47,136 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
     setShowConfirm(false);
   };
 
+  const handleCardClick = (e: React.MouseEvent) => {
+    if (isReordering) {
+      e.preventDefault();
+      return;
+    }
+    if (isEditing) {
+      e.preventDefault();
+      onToggleSelect?.(`${item.mediaType}-${item.tmdbId}`);
+    } else if (!showConfirm) {
+      router.push(`/title/${item.mediaType}/${item.tmdbId}`);
+    }
+  };
+
+  if (viewMode === "list") {
+    const title = details?.title || details?.name || "Loading...";
+    const year = (details?.release_date || details?.first_air_date || "").slice(0, 4);
+    const rating = details?.vote_average ? details.vote_average.toFixed(1) : null;
+
+    return (
+      <div
+        onClick={handleCardClick}
+        className={`group relative flex items-center gap-2.5 p-2.5 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border transition-all cursor-pointer ${
+          isEditing && isSelected
+            ? "border-red-500 bg-red-950/10"
+            : "border-zinc-800/80 hover:border-zinc-700"
+        }`}
+      >
+        {/* Subtle Index */}
+        {typeof index === "number" && (
+          <div className="w-6 text-center text-[11px] font-bold text-zinc-600 tabular-nums shrink-0">
+            #{index + 1}
+          </div>
+        )}
+
+        {/* Thumbnail */}
+        <div className="w-11 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-800 shrink-0 relative">
+          {!details ? (
+            <div className="w-full h-full bg-zinc-800/80 animate-pulse" />
+          ) : details.poster_path ? (
+            <img
+              src={`https://image.tmdb.org/t/p/w185${details.poster_path}`}
+              alt={title}
+              className="w-full h-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-[10px] text-zinc-500 font-semibold uppercase">
+              {item.mediaType}
+            </div>
+          )}
+        </div>
+
+        {/* Title & Metadata */}
+        <div className="min-w-0 flex-1">
+          {!details ? (
+            <div className="space-y-1.5">
+              <div className="h-3.5 w-32 bg-zinc-800 rounded animate-pulse" />
+              <div className="h-3 w-20 bg-zinc-800/70 rounded animate-pulse" />
+            </div>
+          ) : (
+            <>
+              <h3 className="text-sm font-bold text-white truncate group-hover:text-[#2dd4bf] transition-colors">
+                {title}
+              </h3>
+              <div className="flex items-center gap-1.5 text-xs text-zinc-400 mt-0.5">
+                {year && <span>{year}</span>}
+                {year && <span>•</span>}
+                <span className="capitalize">{item.mediaType === "tv" ? "TV Show" : "Movie"}</span>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Right Rating Pill & Action Area */}
+        <div className="shrink-0 flex items-center gap-1.5">
+          {rating && !showConfirm && (
+            <div className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold tabular-nums">
+              ★ {rating}
+            </div>
+          )}
+          {isReordering ? (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
+            </svg>
+          ) : isEditing ? (
+            <div className={`p-1 rounded-full transition-colors ${isSelected ? "bg-red-500 text-white" : "bg-black/60 text-white/50 border border-white/40"}`}>
+              {isSelected ? (
+                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+                </svg>
+              ) : (
+                <div className="h-3.5 w-3.5 rounded-full" />
+              )}
+            </div>
+          ) : showConfirm ? (
+            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={cancelRemove}
+                className="px-2.5 py-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmRemove}
+                className="px-2.5 py-1 bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-400 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={handleRemove}
+              className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-zinc-800 rounded-full transition-all sm:opacity-0 sm:group-hover:opacity-100 cursor-pointer"
+              title="Remove from list"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
+              </svg>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div 
-      onClick={(e) => { 
-        if (isReordering) {
-          e.preventDefault();
-          return;
-        }
-        if (isEditing) {
-          e.preventDefault();
-          onToggleSelect?.(`${item.mediaType}-${item.tmdbId}`);
-        } else if (!showConfirm) {
-          router.push(`/title/${item.mediaType}/${item.tmdbId}`);
-        }
-      }}
-      className="relative group isolate bg-zinc-900 border border-zinc-800/80 rounded-xl overflow-hidden aspect-[2/3] flex flex-col items-center justify-center text-center transition-all cursor-pointer shadow-lg hover:shadow-[0_8px_30px_rgba(217,138,89,0.15)] hover:-translate-y-1"
+      onClick={handleCardClick}
+      className="relative group isolate bg-zinc-900 border border-zinc-800/80 hover:border-white/35 rounded-xl overflow-hidden aspect-[2/3] flex flex-col items-center justify-center text-center transition-all duration-300 cursor-pointer shadow-lg hover:-translate-y-2 hover:scale-[1.03] hover:shadow-[0_14px_28px_rgba(0,0,0,0.85)]"
     >
-      {/* Sci-Fi Fading Border Glow */}
-      <div 
-        className="absolute inset-0 z-40 pointer-events-none rounded-xl border-[1.5px] border-transparent transition-all duration-300 opacity-100 sm:opacity-90 sm:group-hover:opacity-100 sm:group-hover:shadow-[0_0_12px_rgba(217,138,89,0.3)]"
-        style={{
-          background: 'linear-gradient(to top, rgba(217, 138, 89, 0.95) 0%, rgba(217, 138, 89, 0.4) 40%, transparent 75%) border-box',
-          WebkitMask: 'linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0)',
-          WebkitMaskComposite: 'destination-out',
-          maskComposite: 'exclude',
-          transform: 'translateZ(0)'
-        }}
-      />
-
       {!details ? (
         <div className="w-full h-full bg-zinc-900/60 animate-pulse flex items-center justify-center p-4" />
       ) : details.poster_path ? (

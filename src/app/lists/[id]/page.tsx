@@ -29,13 +29,49 @@ import { Toast } from "@/components/ui/Toast";
 import { InfiniteScroll } from "@/components/ui/InfiniteScroll";
 import { motion } from "framer-motion";
 
-function CuratedListItem({ item, idx, detail }: { item: any; idx: number; detail: any }) {
+function CuratedListItem({ item, idx, detail, viewMode = "grid" }: { item: any; idx: number; detail: any; viewMode?: "grid" | "list" }) {
   const [isImgLoaded, setIsImgLoaded] = useState(false);
   const title = detail?.title || detail?.name || "Title";
   const poster = detail?.poster_path ? `https://image.tmdb.org/t/p/w342${detail.poster_path}` : null;
   const rating = detail?.vote_average ? detail.vote_average.toFixed(1) : null;
+  const year = (detail?.release_date || detail?.first_air_date || "").slice(0, 4);
   const displayRank = item.rank ? item.rank : idx + 1;
   const key = `${item.mediaType}-${item.tmdbId}`;
+
+  if (viewMode === "list") {
+    return (
+      <Link
+        href={`/title/${item.mediaType}/${item.tmdbId}`}
+        className="group flex items-center gap-3 p-2.5 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/80 hover:border-zinc-700 transition-all"
+      >
+        <div className="w-7 text-center text-xs font-black text-zinc-500 tabular-nums shrink-0">
+          #{displayRank}
+        </div>
+        <div className="w-11 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+          {poster ? (
+            <img src={poster} alt={title} className="w-full h-full object-cover" loading="lazy" />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-zinc-600 text-[10px]">—</div>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          <h4 className="text-sm font-bold text-white truncate group-hover:text-[#2dd4bf] transition-colors">
+            {title}
+          </h4>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-400 mt-0.5">
+            {year && <span>{year}</span>}
+            {year && <span>•</span>}
+            <span className="capitalize">{item.mediaType === "tv" ? "TV Show" : "Movie"}</span>
+          </div>
+        </div>
+        {rating && (
+          <div className="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold tabular-nums">
+            ★ {rating}
+          </div>
+        )}
+      </Link>
+    );
+  }
 
   return (
     <motion.div
@@ -50,19 +86,8 @@ function CuratedListItem({ item, idx, detail }: { item: any; idx: number; detail
     >
       <Link 
         href={`/title/${item.mediaType}/${item.tmdbId}`}
-        className="group relative isolate flex flex-col bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800/80 hover:shadow-xl hover:shadow-[0_8px_30px_rgba(217,138,89,0.15)] transition-all duration-300 h-full"
+        className="group relative isolate flex flex-col bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800/80 hover:border-white/35 hover:-translate-y-2 hover:scale-[1.03] hover:shadow-[0_14px_28px_rgba(0,0,0,0.85)] transition-all duration-300 h-full"
       >
-        {/* Sci-Fi Fading Border Glow */}
-        <div 
-          className="absolute inset-0 z-40 pointer-events-none rounded-xl border-[1.5px] border-transparent transition-all duration-300 opacity-100 sm:opacity-90 sm:group-hover:opacity-100 sm:group-hover:shadow-[0_0_12px_rgba(217,138,89,0.3)]"
-          style={{
-            background: 'linear-gradient(to top, rgba(217, 138, 89, 0.95) 0%, rgba(217, 138, 89, 0.4) 40%, transparent 75%) border-box',
-            WebkitMask: 'linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0)',
-            WebkitMaskComposite: 'destination-out',
-            maskComposite: 'exclude',
-            transform: 'translateZ(0)'
-          }}
-        />
 
         <div className="aspect-[2/3] w-full relative bg-zinc-800 overflow-hidden">
           {/* Rank Badge on Poster */}
@@ -154,6 +179,7 @@ export default function ListDetailsPage() {
   });
   const initialSortParam = searchParams?.get("sort") || "default";
   const initialTypeParam = searchParams?.get("type") || "all";
+  const initialViewParam = searchParams?.get("view") === "list" ? "list" : "grid";
 
   const [sortBy, setSortBy] = useState<SortOption>(
     VALID_SORTS.has(initialSortParam) ? (initialSortParam as SortOption) : "default"
@@ -161,6 +187,7 @@ export default function ListDetailsPage() {
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>(
     initialTypeParam === "movie" || initialTypeParam === "tv" ? initialTypeParam : "all"
   );
+  const [viewMode, setViewMode] = useState<"grid" | "list">(initialViewParam);
   const [isSortOpen, setIsSortOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -427,11 +454,17 @@ export default function ListDetailsPage() {
       nextParams.delete("type");
     }
 
+    if (viewMode !== "grid") {
+      nextParams.set("view", viewMode);
+    } else {
+      nextParams.delete("view");
+    }
+
     if (nextParams.toString() !== currentParams.toString()) {
       const qs = nextParams.toString();
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
     }
-  }, [userVisibleLimit, sortBy, mediaFilter, isCurated, searchParams, pathname, router]);
+  }, [userVisibleLimit, sortBy, mediaFilter, viewMode, isCurated, searchParams, pathname, router]);
 
   const missingItems = useMemo(() => {
     if (isCurated || !list?.items || list.items.length === 0) return [];
@@ -539,8 +572,32 @@ export default function ListDetailsPage() {
   const rawDesc = isCurated ? curatedDef?.description : list?.description;
   const displayDescription = rawDesc?.replace("[tvtrac curated copy]", "")?.trim();
 
+  const heroBackdrop = useMemo(() => {
+    for (const item of activeItems.slice(0, 6)) {
+      const detail = itemsDetails[`${item.mediaType}-${item.tmdbId}`];
+      if (detail?.backdrop_path) {
+        return `https://image.tmdb.org/t/p/w1280${detail.backdrop_path}`;
+      }
+      if (detail?.poster_path) {
+        return `https://image.tmdb.org/t/p/w780${detail.poster_path}`;
+      }
+    }
+    return null;
+  }, [activeItems, itemsDetails]);
+
   return (
-    <div className="min-h-screen bg-black pb-24">
+    <div className="min-h-screen bg-black pb-24 relative overflow-x-hidden">
+      {/* Subtle Ambient Backdrop Glow */}
+      {heroBackdrop && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-56 sm:h-72 overflow-hidden z-0">
+          <img
+            src={heroBackdrop}
+            alt=""
+            className="w-full h-full object-cover opacity-45 blur-3xl scale-125"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/60 to-black" />
+        </div>
+      )}
       {/* Compact Sticky Header */}
       <div className={`fixed top-0 left-0 right-0 z-50 bg-[#050505]/95 backdrop-blur-md border-b border-white/10 shadow-lg transition-all duration-300 flex items-center justify-between h-16 px-4 max-w-7xl mx-auto ${isScrolled ? 'opacity-100 pointer-events-auto translate-y-0' : 'opacity-0 pointer-events-none -translate-y-4'}`}>
         <div className="flex items-center gap-3">
@@ -646,21 +703,21 @@ export default function ListDetailsPage() {
       </div>
 
       {/* Main Expanded Header */}
-      <div className="pt-4 pb-0 px-4 max-w-7xl mx-auto">
-        <button 
-          type="button"
-          onClick={() => router.push('/lists')}
-          aria-label="Back to Lists"
-          className="group flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 hover:bg-zinc-850 text-zinc-400 hover:text-white border border-zinc-800/90 hover:border-[#2dd4bf]/50 hover:shadow-[0_0_15px_rgba(45,212,191,0.18)] active:scale-95 transition-all duration-200 cursor-pointer shrink-0 outline-none focus:outline-none focus:ring-0 mb-3"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 group-hover:-translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-        </button>
-        
-        {/* Title and Header Actions Row */}
-        <div className="flex items-center justify-between gap-3 sm:gap-4 mb-2">
-          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight min-w-0 flex-1 break-words">{displayTitle}</h1>
+      <div className="relative z-30 pt-4 pb-0 px-4 max-w-7xl mx-auto">
+        {/* Compact Single-Row Title & Header Actions */}
+        <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 mb-2">
+          <button 
+            type="button"
+            onClick={() => router.push('/lists')}
+            aria-label="Back to Lists"
+            className="group flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 hover:bg-zinc-850 text-zinc-400 hover:text-white border border-zinc-800/90 hover:border-[#2dd4bf]/50 hover:shadow-[0_0_15px_rgba(45,212,191,0.18)] active:scale-95 transition-all duration-200 cursor-pointer shrink-0 outline-none focus:outline-none focus:ring-0"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 group-hover:-translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+          </button>
+
+          <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight min-w-0 flex-1 truncate">{displayTitle}</h1>
 
           {!isCurated && (
             <div className="flex items-center gap-2 shrink-0 ml-auto">
@@ -790,7 +847,8 @@ export default function ListDetailsPage() {
             )}
           </div>
 
-          <div className="flex items-stretch sm:items-center bg-zinc-900/30 border border-zinc-800 rounded-lg shadow-sm w-full sm:w-auto">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <div className="flex items-stretch sm:items-center bg-zinc-900/30 border border-zinc-800 rounded-lg shadow-sm flex-1 sm:flex-none">
             <div className="flex items-center justify-center gap-1.5 px-3 py-2 text-zinc-400 text-[10px] sm:text-[11px] font-bold tracking-widest uppercase border-r border-zinc-800 whitespace-nowrap">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
@@ -879,18 +937,57 @@ export default function ListDetailsPage() {
                 )}
               </div>
             )}
+            </div>
+
+            {/* Grid / Compact List View Toggle */}
+            <div className="flex items-center bg-zinc-900/40 border border-zinc-800 rounded-lg p-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewMode("grid")}
+                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                  viewMode === "grid" ? "bg-zinc-800 text-[#2dd4bf]" : "text-zinc-500 hover:text-zinc-300"
+                }`}
+                aria-label="Grid View"
+                title="Grid View"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                  viewMode === "list" ? "bg-zinc-800 text-[#2dd4bf]" : "text-zinc-500 hover:text-zinc-300"
+                }`}
+                aria-label="Compact List View"
+                title="Compact List View"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                  <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
       {/* List Content Grid */}
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="relative z-10 max-w-7xl mx-auto px-4 py-5 sm:py-8">
         {isCuratedLoading || (!isCurated && isLoading && lists.length === 0) ? (
-          <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
-            {[...Array(16)].map((_, idx) => (
-              <div key={idx} className="aspect-[2/3] w-full rounded-xl bg-zinc-900/80 border border-zinc-800/60 animate-pulse overflow-hidden" />
-            ))}
-          </div>
+          viewMode === "list" ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+              {[...Array(12)].map((_, idx) => (
+                <div key={idx} className="h-[76px] w-full rounded-xl bg-zinc-900/80 border border-zinc-800/60 animate-pulse" />
+              ))}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4">
+              {[...Array(16)].map((_, idx) => (
+                <div key={idx} className="aspect-[2/3] w-full rounded-xl bg-zinc-900/80 border border-zinc-800/60 animate-pulse overflow-hidden" />
+              ))}
+            </div>
+          )
         ) : filteredAndSortedItems.length > 0 ? (
           !isCurated ? (
             <InfiniteScroll
@@ -907,7 +1004,7 @@ export default function ListDetailsPage() {
                   items={(isReordering ? localItems : filteredAndSortedItems.slice(0, userVisibleLimit)).map(item => `${item.mediaType}-${item.tmdbId}`)}
                   strategy={rectSortingStrategy}
                 >
-                  <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+                  <div className={viewMode === "list" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5" : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4"}>
                     {(isReordering ? localItems : filteredAndSortedItems.slice(0, userVisibleLimit)).map((item, idx) => {
                       const key = `${item.mediaType}-${item.tmdbId}`;
                       return (
@@ -922,6 +1019,7 @@ export default function ListDetailsPage() {
                           isSelected={selectedItems.has(key)}
                           onToggleSelect={handleToggleSelect}
                           index={idx}
+                          viewMode={viewMode}
                         />
                       );
                     })}
@@ -935,9 +1033,9 @@ export default function ListDetailsPage() {
               isLoading={isLoadingMore} 
               onLoadMore={loadMoreCurated}
             >
-              <div className="grid grid-cols-2 min-[400px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+              <div className={viewMode === "list" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5" : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4"}>
                 {filteredAndSortedItems.map((item, idx) => (
-                  <CuratedListItem key={`${item.mediaType}-${item.tmdbId}`} item={item} idx={idx} detail={itemsDetails[`${item.mediaType}-${item.tmdbId}`]} />
+                  <CuratedListItem key={`${item.mediaType}-${item.tmdbId}`} item={item} idx={idx} detail={itemsDetails[`${item.mediaType}-${item.tmdbId}`]} viewMode={viewMode} />
                 ))}
               </div>
             </InfiniteScroll>
