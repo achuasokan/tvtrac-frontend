@@ -41,12 +41,12 @@ export default function ListsPage() {
         
         {/* Featured Lists Section */}
         <section>
-          <div className="mb-4 sm:mb-6">
+          <div className="mb-2 sm:mb-4">
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">Featured Lists</h2>
             <p className="text-zinc-400 text-xs sm:text-sm">Curated collections by tvtrac</p>
           </div>
 
-          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 -mx-4 px-4 pb-2 sm:mx-0 sm:px-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+          <div className="flex overflow-x-auto snap-x snap-mandatory gap-3 -mx-4 px-4 pt-2 pb-2 sm:mx-0 sm:px-0 sm:pt-0 sm:pb-0 sm:overflow-visible sm:grid sm:grid-cols-2 md:grid-cols-3 sm:gap-4 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             {FEATURED_LISTS.map((curatedList, idx) => (
               <motion.div
                 key={curatedList.id}
@@ -57,7 +57,7 @@ export default function ListsPage() {
                   delay: idx * 0.05,
                   ease: [0.21, 0.47, 0.32, 0.98]
                 }}
-                className="w-[72vw] sm:w-auto flex-shrink-0 snap-start"
+                className="w-[58vw] sm:w-auto flex-shrink-0 snap-start"
               >
                 <CuratedListCard curatedList={curatedList} />
               </motion.div>
@@ -81,13 +81,15 @@ export default function ListsPage() {
           </div>
 
         {isLoading && lists.length === 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3.5 gap-y-5 sm:gap-5">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="w-full aspect-[4/3] sm:aspect-video rounded-2xl bg-zinc-800/50 animate-pulse border border-zinc-800" />
+              <div key={i} className="w-full pt-3">
+                <div className="w-full aspect-[4/3] rounded-2xl bg-zinc-800/50 animate-pulse border border-zinc-800" />
+              </div>
             ))}
           </div>
         ) : lists.length > 0 ? (
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3.5 gap-y-5 sm:gap-5">
             {lists.map((list, idx) => (
               <motion.div
                 key={list.id}
