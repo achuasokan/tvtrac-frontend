@@ -39,36 +39,62 @@ function CuratedListItem({ item, idx, detail, viewMode = "grid" }: { item: any; 
   const key = `${item.mediaType}-${item.tmdbId}`;
 
   if (viewMode === "list") {
+    const backdropUrl = detail?.backdrop_path
+      ? `https://image.tmdb.org/t/p/w780${detail.backdrop_path}`
+      : poster;
+
     return (
       <Link
         href={`/title/${item.mediaType}/${item.tmdbId}`}
-        className="group flex items-center gap-3 p-2.5 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border border-zinc-800/80 hover:border-zinc-700 transition-all"
+        className="group relative overflow-hidden flex items-center gap-3 p-2.5 sm:p-3 h-28 sm:h-32 rounded-2xl bg-zinc-950 border border-zinc-800/80 hover:border-white/25 transition-all"
       >
-        <div className="w-7 text-center text-xs font-black text-zinc-500 tabular-nums shrink-0">
-          #{displayRank}
-        </div>
-        <div className="w-11 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+        {backdropUrl && (
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-3/4 z-0 overflow-hidden">
+            <img
+              src={backdropUrl}
+              alt=""
+              className="w-full h-full object-cover opacity-50 group-hover:opacity-70 group-hover:scale-105 transition-all duration-500"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-zinc-950 via-zinc-950/80 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/70 via-transparent to-transparent" />
+          </div>
+        )}
+
+        <div className="relative z-10 w-14 sm:w-16 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shrink-0">
           {poster ? (
             <img src={poster} alt={title} className="w-full h-full object-cover" loading="lazy" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-zinc-600 text-[10px]">—</div>
           )}
         </div>
-        <div className="min-w-0 flex-1">
-          <h4 className="text-sm font-bold text-white truncate group-hover:text-[#2dd4bf] transition-colors">
-            {title}
-          </h4>
-          <div className="flex items-center gap-1.5 text-xs text-zinc-400 mt-0.5">
+
+        <div className="relative z-10 min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs font-black text-zinc-500 tabular-nums shrink-0">
+              #{displayRank}
+            </span>
+            <h4 className="text-sm sm:text-base font-bold text-white truncate group-hover:text-[#2dd4bf] transition-colors drop-shadow">
+              {title}
+            </h4>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-zinc-300 mt-0.5 font-medium">
             {year && <span>{year}</span>}
             {year && <span>•</span>}
             <span className="capitalize">{item.mediaType === "tv" ? "TV Show" : "Movie"}</span>
+            {rating && (
+              <>
+                <span>•</span>
+                <span className="text-amber-400 font-bold">★ {rating}</span>
+              </>
+            )}
           </div>
+          {detail?.overview && (
+            <p className="text-[11px] sm:text-xs text-zinc-400 truncate mt-1.5">
+              {detail.overview}
+            </p>
+          )}
         </div>
-        {rating && (
-          <div className="shrink-0 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold tabular-nums">
-            ★ {rating}
-          </div>
-        )}
       </Link>
     );
   }
@@ -84,7 +110,7 @@ function CuratedListItem({ item, idx, detail, viewMode = "grid" }: { item: any; 
         ease: [0.21, 0.47, 0.32, 0.98]
       }}
     >
-      <Link 
+      <Link
         href={`/title/${item.mediaType}/${item.tmdbId}`}
         className="group relative isolate flex flex-col bg-zinc-900 rounded-xl overflow-hidden border border-zinc-800/80 hover:border-white/35 hover:-translate-y-2 hover:scale-[1.03] hover:shadow-[0_14px_28px_rgba(0,0,0,0.85)] transition-all duration-300 h-full"
       >
@@ -100,13 +126,12 @@ function CuratedListItem({ item, idx, detail, viewMode = "grid" }: { item: any; 
           )}
 
           {poster ? (
-            <img 
-              src={poster} 
-              alt={title} 
+            <img
+              src={poster}
+              alt={title}
               onLoad={() => setIsImgLoaded(true)}
-              className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${
-                isImgLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-              }`} 
+              className={`w-full h-full object-cover group-hover:scale-105 transition-all duration-500 ${isImgLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+                }`}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-zinc-600 text-xs">
@@ -163,7 +188,7 @@ export default function ListDetailsPage() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const dispatch = useDispatch<AppDispatch>();
-  
+
   const isCurated = id?.startsWith("curated-");
   const curatedDef = useMemo(() => FEATURED_LISTS.find(f => f.id === id), [id]);
 
@@ -195,12 +220,12 @@ export default function ListDetailsPage() {
   const [isReordering, setIsReordering] = useState(false);
   const [localItems, setLocalItems] = useState<any[]>([]);
   const [selectedItems, setSelectedItems] = useState<Set<string>>(new Set());
-  
+
   // Curated List Specific State
   const [searchQuery, setSearchQuery] = useState("");
   const [isCloning, setIsCloning] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  
+
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -221,16 +246,16 @@ export default function ListDetailsPage() {
     queryKey: ['curated-list', id],
     queryFn: async ({ pageParam = 1 }) => {
       if (!curatedDef) throw new Error("Not a curated list");
-      
+
       const queryParams = new URLSearchParams({
         type: curatedDef.fetchParams.type,
         page: String(pageParam),
         ...curatedDef.fetchParams.params,
       }).toString();
-      
+
       const res = await api.get(`/tmdb/discover/advanced?${queryParams}`);
       const items = res.data?.results || [];
-      
+
       const detailsMap: Record<string, any> = {};
       const formattedItems = items.map((item: any, index: number) => {
         const key = `${curatedDef.fetchParams.type}-${item.id}`;
@@ -509,7 +534,7 @@ export default function ListDetailsPage() {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white p-4">
         <h1 className="text-2xl font-bold mb-4">Featured list not found</h1>
-        <button 
+        <button
           onClick={() => router.push('/lists')}
           className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
         >
@@ -523,7 +548,7 @@ export default function ListDetailsPage() {
     return (
       <div className="min-h-screen bg-black flex flex-col items-center justify-center text-white p-4">
         <h1 className="text-2xl font-bold mb-4">List not found</h1>
-        <button 
+        <button
           onClick={() => router.push('/lists')}
           className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors"
         >
@@ -537,8 +562,8 @@ export default function ListDetailsPage() {
     <>
       <div className="fixed inset-0 z-40" onClick={() => setIsMenuOpen(false)}></div>
       <div className="absolute right-0 top-full mt-2 w-max min-w-[160px] bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm shadow-[0_12px_40px_rgba(0,0,0,0.9)] py-1 z-50 animate-in fade-in zoom-in-95 duration-100 overflow-hidden">
-        <button 
-          onClick={() => { setIsEditModalOpen(true); setIsMenuOpen(false); }} 
+        <button
+          onClick={() => { setIsEditModalOpen(true); setIsMenuOpen(false); }}
           className="w-full flex items-center gap-3 px-3 py-1.5 text-xs text-left text-zinc-300 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer font-medium whitespace-nowrap"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -546,7 +571,7 @@ export default function ListDetailsPage() {
           </svg>
           Edit Details
         </button>
-        <button 
+        <button
           onClick={handleStartReorder}
           className="w-full flex items-center gap-3 px-3 py-1.5 text-xs text-left text-zinc-300 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer font-medium whitespace-nowrap"
         >
@@ -555,8 +580,8 @@ export default function ListDetailsPage() {
           </svg>
           Reorder Items
         </button>
-        <button 
-          onClick={() => { setIsEditing(true); setIsMenuOpen(false); }} 
+        <button
+          onClick={() => { setIsEditing(true); setIsMenuOpen(false); }}
           className="w-full sm:hidden flex items-center gap-3 px-3 py-1.5 text-xs text-left text-red-400 hover:bg-red-950/30 hover:text-red-300 transition-colors cursor-pointer font-medium mt-1 whitespace-nowrap"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 opacity-70 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -601,7 +626,7 @@ export default function ListDetailsPage() {
       {/* Compact Sticky Header */}
       <div className={`fixed top-0 left-0 right-0 z-50 bg-[#050505]/95 backdrop-blur-md border-b border-white/10 shadow-lg transition-all duration-300 flex items-center justify-between h-16 px-4 max-w-7xl mx-auto ${isScrolled ? 'opacity-100 pointer-events-auto translate-y-0' : 'opacity-0 pointer-events-none -translate-y-4'}`}>
         <div className="flex items-center gap-3">
-          <button 
+          <button
             type="button"
             onClick={() => router.push('/lists')}
             aria-label="Back to Lists"
@@ -613,7 +638,7 @@ export default function ListDetailsPage() {
           </button>
           <h1 className="text-lg font-bold text-white truncate max-w-[200px] sm:max-w-xs">{displayTitle}</h1>
         </div>
-        
+
         {isCurated ? (
           !isAlreadyCloned && (
             <button
@@ -706,7 +731,7 @@ export default function ListDetailsPage() {
       <div className="relative z-30 pt-4 pb-0 px-4 max-w-7xl mx-auto">
         {/* Compact Single-Row Title & Header Actions */}
         <div className="flex items-center justify-between gap-2.5 sm:gap-3.5 mb-2">
-          <button 
+          <button
             type="button"
             onClick={() => router.push('/lists')}
             aria-label="Back to Lists"
@@ -782,7 +807,7 @@ export default function ListDetailsPage() {
             </div>
           )}
         </div>
-        
+
         {isCurated ? (
           <div className="text-zinc-400 text-sm font-medium mb-4 tracking-wide">
             tvtrac curated collection
@@ -793,7 +818,7 @@ export default function ListDetailsPage() {
 
         {/* Toolbar: Search, Filter, Actions & Sort */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mt-4 pt-4 border-t border-white/5">
-          
+
           <div className="flex items-center gap-2 w-full sm:w-auto flex-1 max-w-md">
             {/* Search within list */}
             <div className="group relative w-full">
@@ -849,94 +874,92 @@ export default function ListDetailsPage() {
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
             <div className="flex items-stretch sm:items-center bg-zinc-900/30 border border-zinc-800 rounded-lg shadow-sm flex-1 sm:flex-none">
-            <div className="flex items-center justify-center gap-1.5 px-3 py-2 text-zinc-400 text-[10px] sm:text-[11px] font-bold tracking-widest uppercase border-r border-zinc-800 whitespace-nowrap">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-              </svg>
-              {filteredAndSortedItems.length} items
-            </div>
-            
-            {/* Custom Sort & Filter Dropdown or Reordering Indicator */}
-            {isReordering ? (
-              <div className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-amber-400/90 text-xs font-semibold tracking-wide whitespace-nowrap">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 animate-pulse text-[#d98a59]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+              <div className="flex items-center justify-center gap-1.5 px-3 py-2 text-zinc-400 text-[10px] sm:text-[11px] font-bold tracking-widest uppercase border-r border-zinc-800 whitespace-nowrap">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 opacity-70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                 </svg>
-                <span>Drag cards to reorder</span>
+                {filteredAndSortedItems.length} items
               </div>
-            ) : (
-              <div className="relative flex-1 sm:flex-none flex">
-                <button 
-                  onClick={() => setIsSortOpen(!isSortOpen)}
-                  className="flex items-center justify-between sm:justify-start w-full gap-2 bg-transparent text-zinc-300 text-sm px-3 sm:px-4 py-2 hover:text-white transition-colors outline-none h-full cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5 truncate max-w-[160px] sm:max-w-none text-left">
-                    {mediaFilter !== "all" && (
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#2dd4bf]">
-                        {mediaFilter === "movie" ? "Movies" : "TV"} ·
-                      </span>
-                    )}
-                    <span className="truncate">
-                      {(() => {
-                        const active = SORT_OPTIONS.find((o) => o.value === sortBy);
-                        return (active && "shortLabel" in active ? active.shortLabel : active?.label) || "Default Order";
-                      })()}
-                    </span>
-                  </span>
-                  <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 transition-transform flex-shrink-0 ${isSortOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+
+              {/* Custom Sort & Filter Dropdown or Reordering Indicator */}
+              {isReordering ? (
+                <div className="flex items-center gap-1.5 px-3 sm:px-4 py-2 text-amber-400/90 text-xs font-semibold tracking-wide whitespace-nowrap">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 animate-pulse text-[#d98a59]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
                   </svg>
-                </button>
-
-                {isSortOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsSortOpen(false)}></div>
-                    <div className="absolute right-0 left-0 sm:left-auto top-full mt-2 sm:w-56 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm shadow-[0_12px_40px_rgba(0,0,0,0.9)] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 overflow-hidden">
-                      {!isCurated && (
-                        <div className="px-2 pb-1.5 mb-1 border-b border-zinc-800/80">
-                          <div className="grid grid-cols-3 gap-1 bg-zinc-900/70 p-0.5 rounded-lg">
-                            {(
-                              [
-                                { value: "all", label: "All" },
-                                { value: "movie", label: "Movies" },
-                                { value: "tv", label: "TV" },
-                              ] as const
-                            ).map((option) => (
-                              <button
-                                key={option.value}
-                                type="button"
-                                onClick={() => setMediaFilter(option.value)}
-                                className={`py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
-                                  mediaFilter === option.value
-                                    ? "bg-[#2dd4bf]/15 text-[#2dd4bf]"
-                                    : "text-zinc-400 hover:text-white"
-                                }`}
-                              >
-                                {option.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
+                  <span>Drag cards to reorder</span>
+                </div>
+              ) : (
+                <div className="relative flex-1 sm:flex-none flex">
+                  <button
+                    onClick={() => setIsSortOpen(!isSortOpen)}
+                    className="flex items-center justify-between sm:justify-start w-full gap-2 bg-transparent text-zinc-300 text-sm px-3 sm:px-4 py-2 hover:text-white transition-colors outline-none h-full cursor-pointer"
+                  >
+                    <span className="flex items-center gap-1.5 truncate max-w-[160px] sm:max-w-none text-left">
+                      {mediaFilter !== "all" && (
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#2dd4bf]">
+                          {mediaFilter === "movie" ? "Movies" : "TV"} ·
+                        </span>
                       )}
+                      <span className="truncate">
+                        {(() => {
+                          const active = SORT_OPTIONS.find((o) => o.value === sortBy);
+                          return (active && "shortLabel" in active ? active.shortLabel : active?.label) || "Default Order";
+                        })()}
+                      </span>
+                    </span>
+                    <svg xmlns="http://www.w3.org/2000/svg" className={`h-4 w-4 transition-transform flex-shrink-0 ${isSortOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clipRule="evenodd" />
+                    </svg>
+                  </button>
 
-                      {SORT_OPTIONS.map((option) => (
-                        <button
-                          key={option.value}
-                          onClick={() => { setSortBy(option.value); setIsSortOpen(false); }}
-                          className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${
-                            sortBy === option.value
-                              ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold"
-                              : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"
-                          }`}
-                        >
-                          {option.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
+                  {isSortOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsSortOpen(false)}></div>
+                      <div className="absolute right-0 left-0 sm:left-auto top-full mt-2 sm:w-56 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm shadow-[0_12px_40px_rgba(0,0,0,0.9)] py-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 overflow-hidden">
+                        {!isCurated && (
+                          <div className="px-2 pb-1.5 mb-1 border-b border-zinc-800/80">
+                            <div className="grid grid-cols-3 gap-1 bg-zinc-900/70 p-0.5 rounded-lg">
+                              {(
+                                [
+                                  { value: "all", label: "All" },
+                                  { value: "movie", label: "Movies" },
+                                  { value: "tv", label: "TV" },
+                                ] as const
+                              ).map((option) => (
+                                <button
+                                  key={option.value}
+                                  type="button"
+                                  onClick={() => setMediaFilter(option.value)}
+                                  className={`py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${mediaFilter === option.value
+                                      ? "bg-[#2dd4bf]/15 text-[#2dd4bf]"
+                                      : "text-zinc-400 hover:text-white"
+                                    }`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {SORT_OPTIONS.map((option) => (
+                          <button
+                            key={option.value}
+                            onClick={() => { setSortBy(option.value); setIsSortOpen(false); }}
+                            className={`block w-full text-left px-3 py-1.5 text-xs transition-colors cursor-pointer truncate ${sortBy === option.value
+                                ? "bg-[#2dd4bf]/15 text-[#2dd4bf] font-bold"
+                                : "text-zinc-300 hover:bg-zinc-900 hover:text-white font-medium"
+                              }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Grid / Compact List View Toggle */}
@@ -944,9 +967,8 @@ export default function ListDetailsPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("grid")}
-                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                  viewMode === "grid" ? "bg-zinc-800 text-[#2dd4bf]" : "text-zinc-500 hover:text-zinc-300"
-                }`}
+                className={`p-1.5 rounded-md transition-colors cursor-pointer ${viewMode === "grid" ? "bg-zinc-800 text-[#2dd4bf]" : "text-zinc-500 hover:text-zinc-300"
+                  }`}
                 aria-label="Grid View"
                 title="Grid View"
               >
@@ -957,9 +979,8 @@ export default function ListDetailsPage() {
               <button
                 type="button"
                 onClick={() => setViewMode("list")}
-                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                  viewMode === "list" ? "bg-zinc-800 text-[#2dd4bf]" : "text-zinc-500 hover:text-zinc-300"
-                }`}
+                className={`p-1.5 rounded-md transition-colors cursor-pointer ${viewMode === "list" ? "bg-zinc-800 text-[#2dd4bf]" : "text-zinc-500 hover:text-zinc-300"
+                  }`}
                 aria-label="Compact List View"
                 title="Compact List View"
               >
@@ -976,9 +997,9 @@ export default function ListDetailsPage() {
       <div className="relative z-10 max-w-7xl mx-auto px-4 py-5 sm:py-8">
         {isCuratedLoading || (!isCurated && isLoading && lists.length === 0) ? (
           viewMode === "list" ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {[...Array(12)].map((_, idx) => (
-                <div key={idx} className="h-[76px] w-full rounded-xl bg-zinc-900/80 border border-zinc-800/60 animate-pulse" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {[...Array(10)].map((_, idx) => (
+                <div key={idx} className="h-28 sm:h-32 w-full rounded-2xl bg-zinc-900/80 border border-zinc-800/60 animate-pulse" />
               ))}
             </div>
           ) : (
@@ -995,24 +1016,24 @@ export default function ListDetailsPage() {
               isLoading={isLoadingUserBatch}
               onLoadMore={handleLoadMoreUserList}
             >
-              <DndContext 
+              <DndContext
                 sensors={sensors}
                 collisionDetection={closestCenter}
                 onDragEnd={handleDragEnd}
               >
-                <SortableContext 
+                <SortableContext
                   items={(isReordering ? localItems : filteredAndSortedItems.slice(0, userVisibleLimit)).map(item => `${item.mediaType}-${item.tmdbId}`)}
                   strategy={rectSortingStrategy}
                 >
-                  <div className={viewMode === "list" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5" : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4"}>
+                  <div className={viewMode === "list" ? "grid grid-cols-1 md:grid-cols-2 gap-3.5" : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4"}>
                     {(isReordering ? localItems : filteredAndSortedItems.slice(0, userVisibleLimit)).map((item, idx) => {
                       const key = `${item.mediaType}-${item.tmdbId}`;
                       return (
-                        <SortableListItemCard 
-                          key={key} 
+                        <SortableListItemCard
+                          key={key}
                           id={key}
-                          item={item} 
-                          listId={id} 
+                          item={item}
+                          listId={id}
                           details={itemsDetails[key]}
                           isEditing={isEditing}
                           isReordering={isReordering}
@@ -1028,12 +1049,12 @@ export default function ListDetailsPage() {
               </DndContext>
             </InfiniteScroll>
           ) : (
-            <InfiniteScroll 
-              hasMore={hasMoreCurated} 
-              isLoading={isLoadingMore} 
+            <InfiniteScroll
+              hasMore={hasMoreCurated}
+              isLoading={isLoadingMore}
               onLoadMore={loadMoreCurated}
             >
-              <div className={viewMode === "list" ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5" : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4"}>
+              <div className={viewMode === "list" ? "grid grid-cols-1 md:grid-cols-2 gap-3.5" : "grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-2.5 sm:gap-4"}>
                 {filteredAndSortedItems.map((item, idx) => (
                   <CuratedListItem key={`${item.mediaType}-${item.tmdbId}`} item={item} idx={idx} detail={itemsDetails[`${item.mediaType}-${item.tmdbId}`]} viewMode={viewMode} />
                 ))}

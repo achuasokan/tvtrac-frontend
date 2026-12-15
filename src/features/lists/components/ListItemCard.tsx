@@ -64,25 +64,37 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
     const title = details?.title || details?.name || "Loading...";
     const year = (details?.release_date || details?.first_air_date || "").slice(0, 4);
     const rating = details?.vote_average ? details.vote_average.toFixed(1) : null;
+    const backdropUrl = details?.backdrop_path
+      ? `https://image.tmdb.org/t/p/w780${details.backdrop_path}`
+      : details?.poster_path
+        ? `https://image.tmdb.org/t/p/w500${details.poster_path}`
+        : null;
 
     return (
       <div
         onClick={handleCardClick}
-        className={`group relative flex items-center gap-2.5 p-2.5 rounded-xl bg-zinc-900/60 hover:bg-zinc-900 border transition-all cursor-pointer ${
+        className={`group relative overflow-hidden flex items-center gap-3 p-2.5 sm:p-3 h-28 sm:h-32 rounded-2xl bg-zinc-950 border transition-all cursor-pointer ${
           isEditing && isSelected
             ? "border-red-500 bg-red-950/10"
-            : "border-zinc-800/80 hover:border-zinc-700"
+            : "border-zinc-800/80 hover:border-white/25"
         }`}
       >
-        {/* Subtle Index */}
-        {typeof index === "number" && (
-          <div className="w-6 text-center text-[11px] font-bold text-zinc-600 tabular-nums shrink-0">
-            #{index + 1}
+        {/* Right-Side Faded Backdrop */}
+        {backdropUrl && (
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-3/4 z-0 overflow-hidden">
+            <img
+              src={backdropUrl}
+              alt=""
+              className="w-full h-full object-cover opacity-50 group-hover:opacity-70 group-hover:scale-105 transition-all duration-500"
+              loading="lazy"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-zinc-950 via-zinc-950/80 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-zinc-950/70 via-transparent to-transparent" />
           </div>
         )}
 
-        {/* Thumbnail */}
-        <div className="w-11 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-800 shrink-0 relative">
+        {/* Left Poster Thumbnail */}
+        <div className="relative z-10 w-14 sm:w-16 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-900 border border-white/10 shadow-lg shrink-0">
           {!details ? (
             <div className="w-full h-full bg-zinc-800/80 animate-pulse" />
           ) : details.poster_path ? (
@@ -99,34 +111,48 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
           )}
         </div>
 
-        {/* Title & Metadata */}
-        <div className="min-w-0 flex-1">
+        {/* Title, Metadata & 1-Line Overview */}
+        <div className="relative z-10 min-w-0 flex-1">
           {!details ? (
-            <div className="space-y-1.5">
-              <div className="h-3.5 w-32 bg-zinc-800 rounded animate-pulse" />
-              <div className="h-3 w-20 bg-zinc-800/70 rounded animate-pulse" />
+            <div className="space-y-2">
+              <div className="h-4 w-40 bg-zinc-800 rounded animate-pulse" />
+              <div className="h-3 w-24 bg-zinc-800/70 rounded animate-pulse" />
+              <div className="h-3 w-56 bg-zinc-800/50 rounded animate-pulse" />
             </div>
           ) : (
             <>
-              <h3 className="text-sm font-bold text-white truncate group-hover:text-[#2dd4bf] transition-colors">
-                {title}
-              </h3>
-              <div className="flex items-center gap-1.5 text-xs text-zinc-400 mt-0.5">
+              <div className="flex items-center gap-2 min-w-0">
+                {typeof index === "number" && (
+                  <span className="text-xs font-black text-zinc-500 tabular-nums shrink-0">
+                    #{index + 1}
+                  </span>
+                )}
+                <h3 className="text-sm sm:text-base font-bold text-white truncate group-hover:text-[#2dd4bf] transition-colors drop-shadow">
+                  {title}
+                </h3>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs text-zinc-300 mt-0.5 font-medium">
                 {year && <span>{year}</span>}
                 {year && <span>•</span>}
                 <span className="capitalize">{item.mediaType === "tv" ? "TV Show" : "Movie"}</span>
+                {rating && (
+                  <>
+                    <span>•</span>
+                    <span className="text-amber-400 font-bold">★ {rating}</span>
+                  </>
+                )}
               </div>
+              {details.overview && (
+                <p className="text-[11px] sm:text-xs text-zinc-400 truncate mt-1.5">
+                  {details.overview}
+                </p>
+              )}
             </>
           )}
         </div>
 
-        {/* Right Rating Pill & Action Area */}
-        <div className="shrink-0 flex items-center gap-1.5">
-          {rating && !showConfirm && (
-            <div className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-400 text-[11px] font-bold tabular-nums">
-              ★ {rating}
-            </div>
-          )}
+        {/* Right Action Area */}
+        <div className="relative z-20 shrink-0 flex items-center gap-1.5">
           {isReordering ? (
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8h16M4 16h16" />
@@ -173,7 +199,7 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
   }
 
   return (
-    <div 
+    <div
       onClick={handleCardClick}
       className="relative group isolate bg-zinc-900 border border-zinc-800/80 hover:border-white/35 rounded-xl overflow-hidden aspect-[2/3] flex flex-col items-center justify-center text-center transition-all duration-300 cursor-pointer shadow-lg hover:-translate-y-2 hover:scale-[1.03] hover:shadow-[0_14px_28px_rgba(0,0,0,0.85)]"
     >
@@ -184,13 +210,12 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
           {!isImgLoaded && (
             <div className="absolute inset-0 bg-zinc-800/80 animate-pulse" />
           )}
-          <img 
-            src={`https://image.tmdb.org/t/p/w342${details.poster_path}`} 
-            alt={details.title || details.name} 
+          <img
+            src={`https://image.tmdb.org/t/p/w342${details.poster_path}`}
+            alt={details.title || details.name}
             onLoad={() => setIsImgLoaded(true)}
-            className={`w-full h-full object-cover transition-all duration-500 ${
-              isImgLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
-            }`} 
+            className={`w-full h-full object-cover transition-all duration-500 ${isImgLoaded ? "opacity-100 scale-100" : "opacity-0 scale-95"
+              }`}
           />
         </div>
       ) : (
@@ -203,15 +228,15 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
       {/* Selection Overlay in Edit Mode */}
       {isEditing && (
         <div className={`absolute inset-0 z-10 transition-colors pointer-events-none ${isSelected ? 'bg-black/20 border-2 border-red-500 rounded-xl' : 'bg-black/40'}`}>
-           <div className={`absolute top-2 right-2 p-1 rounded-full transition-colors ${isSelected ? 'bg-red-500 text-white' : 'bg-black/60 text-white/50 border border-white/50'}`}>
-             {isSelected ? (
-               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-               </svg>
-             ) : (
-               <div className="h-4 w-4 rounded-full" />
-             )}
-           </div>
+          <div className={`absolute top-2 right-2 p-1 rounded-full transition-colors ${isSelected ? 'bg-red-500 text-white' : 'bg-black/60 text-white/50 border border-white/50'}`}>
+            {isSelected ? (
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
+              </svg>
+            ) : (
+              <div className="h-4 w-4 rounded-full" />
+            )}
+          </div>
         </div>
       )}
 
@@ -247,14 +272,14 @@ export function ListItemCard({ item, listId, details, isEditing, isReordering, i
           </div>
           <p className="text-white text-xs sm:text-sm font-bold mb-3 tracking-wide">Remove title?</p>
           <div className="flex items-center gap-2.5">
-            <button 
+            <button
               onClick={cancelRemove}
               className="px-3 py-1.5 bg-zinc-800/60 hover:bg-zinc-800 border border-white/10 text-zinc-300 text-xs font-semibold rounded-xl transition-all hover:scale-105"
               title="Cancel"
             >
               Cancel
             </button>
-            <button 
+            <button
               onClick={confirmRemove}
               className="px-3.5 py-1.5 bg-red-500/20 hover:bg-red-500/30 border border-red-500/30 text-red-400 hover:text-red-300 text-xs font-semibold rounded-xl transition-all shadow-[0_0_12px_rgba(239,68,68,0.2)] hover:scale-105"
               title="Confirm Remove"
