@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { AppDispatch, RootState } from "@/store";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { useToggleWatchlist } from "@/hooks/useToggleWatchlist";
 import { setUser } from "@/store/slices/authSlice";
 import { tmdbService } from "@/services/tmdb.service";
-import { motion } from "framer-motion";
+import { profileService } from "@/features/profile/api/profile.service";
+import { api } from "@/lib/api";
+import { motion, AnimatePresence } from "framer-motion";
 
 import { useQuery } from "@tanstack/react-query";
 
@@ -122,6 +125,100 @@ export default function DiscoverPage() {
       const movies = movieData.results?.filter((item: any) => item.poster_path).map((item: any) => ({ ...item, media_type: 'movie' })) || [];
       return [...tvShows, ...movies];
     }
+  });
+
+  const [selectedSeedKey, setSelectedSeedKey] = useState<string | null>(null);
+  const [isWatchedModalOpen, setIsWatchedModalOpen] = useState(false);
+
+  const { data: watchedHistorySeedData } = useQuery({
+    queryKey: ['because-you-watched-seeds', user?.id],
+    queryFn: async () => {
+      const history = await profileService.getWatchHistory(1, 20).catch(() => null);
+      const rawItems: Array<{
+        tmdbId: string | number;
+        mediaType: 'movie' | 'tv';
+        watchedEpisodes?: Array<{ season: number; episode: number }>;
+      }> = Array.isArray(history?.items) ? history.items : [];
+
+      if (rawItems.length === 0) return { seeds: [], allWatchedIds: [] as string[] };
+
+      const top12 = rawItems.slice(0, 12);
+      const batchRes = await api
+        .post("/tmdb/batch", {
+          items: top12.map((i) => ({ tmdbId: String(i.tmdbId), mediaType: i.mediaType })),
+        })
+        .catch(() => ({ data: {} }));
+      const detailsMap: Record<string, any> = batchRes?.data || {};
+
+      const seeds = top12
+        .map((item) => {
+          const mediaType = item.mediaType === "movie" ? ("movie" as const) : ("tv" as const);
+          const key = `${mediaType}-${item.tmdbId}`;
+          const d = detailsMap[key];
+          const title = d?.title || d?.name;
+          if (!title) return null;
+          const year = (d?.release_date || d?.first_air_date || "").slice(0, 4);
+          const lastEp =
+            mediaType === "tv" && item.watchedEpisodes && item.watchedEpisodes.length > 0
+              ? item.watchedEpisodes[item.watchedEpisodes.length - 1]
+              : null;
+
+          return {
+            key,
+            tmdbId: String(item.tmdbId),
+            mediaType,
+            title,
+            year,
+            posterPath: d?.poster_path || null,
+            statusLabel:
+              mediaType === "movie"
+                ? "Watched"
+                : lastEp
+                  ? `S${lastEp.season} E${lastEp.episode}`
+                  : "Watched",
+          };
+        })
+        .filter((s): s is NonNullable<typeof s> => s !== null);
+
+      return {
+        seeds,
+        allWatchedIds: rawItems.map((w) => String(w.tmdbId)),
+      };
+    },
+    enabled: !!user,
+    staleTime: 1000 * 60 * 15,
+  });
+
+  const watchedSeeds = watchedHistorySeedData?.seeds || [];
+  const activeSeed =
+    watchedSeeds.find((s) => s.key === selectedSeedKey) || watchedSeeds[0] || null;
+
+  const { data: becauseYouWatchedItems = [], isLoading: isBecauseYouWatchedLoading } = useQuery({
+    queryKey: ['because-you-watched', activeSeed?.mediaType, activeSeed?.tmdbId],
+    queryFn: async () => {
+      if (!activeSeed) return [];
+      const details = await tmdbService.getTitleDetails(activeSeed.mediaType, activeSeed.tmdbId);
+      const rawRecs = details?.recommendations?.results?.length
+        ? details.recommendations.results
+        : details?.similar?.results || [];
+
+      const excludedIds = new Set([
+        ...(user?.watchlistShows || []).map(String),
+        ...(user?.watchlistMovies || []).map(String),
+        ...(watchedHistorySeedData?.allWatchedIds || []),
+        activeSeed.tmdbId,
+      ]);
+
+      return rawRecs
+        .filter((item: any) => item.poster_path && !excludedIds.has(String(item.id)))
+        .slice(0, 12)
+        .map((item: any) => ({
+          ...item,
+          media_type: item.media_type || activeSeed.mediaType,
+        }));
+    },
+    enabled: !!activeSeed,
+    staleTime: 1000 * 60 * 15,
   });
 
   // --- RECENT SEARCHES STATE & LOGIC ---
@@ -507,8 +604,8 @@ export default function DiscoverPage() {
               disabled={isToggling}
               onClick={(e) => handleToggleWatchlist(e, item)}
               className={`absolute top-2 right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-all duration-300 z-20 shadow-lg md:opacity-0 md:scale-75 md:group-hover:opacity-100 md:group-hover:scale-100 ${isAdded
-                  ? 'bg-green-500 hover:bg-green-600 text-white'
-                  : 'bg-white/90 hover:bg-white text-black'
+                ? 'bg-green-500 hover:bg-green-600 text-white'
+                : 'bg-white/90 hover:bg-white text-black'
                 }`}
               title={isAdded ? "Remove from Watchlist" : "Add to Watchlist"}
             >
@@ -965,6 +1062,87 @@ export default function DiscoverPage() {
             {!urlQuery.trim() && (
               <div className="mt-10 mb-10 space-y-10">
 
+                {/* Because You Watched Section */}
+                {activeSeed && (isBecauseYouWatchedLoading || becauseYouWatchedItems.length > 0) && (
+                  <Carousel
+                    title={
+                      <h3 className="relative z-30 text-[15px] sm:text-xl font-bold text-white flex items-center gap-1.5 min-w-0 flex-nowrap">
+                        <span className="shrink-0">Because you watched</span>
+                        <div className="relative inline-flex min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => setIsWatchedModalOpen((prev) => !prev)}
+                            className="inline-flex items-center gap-1 min-w-0 max-w-full text-[#2dd4bf] hover:text-[#5eead4] transition-colors cursor-pointer group/seed"
+                          >
+                            <span className="underline underline-offset-4 decoration-[#2dd4bf]/60 group-hover/seed:decoration-[#5eead4] truncate">
+                              {activeSeed.title}
+                            </span>
+                            <svg
+                              xmlns="http://www.w3.org/2000/svg"
+                              className={`h-4 w-4 text-[#2dd4bf]/80 group-hover/seed:text-[#5eead4] transition-transform duration-200 shrink-0 ${isWatchedModalOpen ? "sm:rotate-180" : ""
+                                }`}
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </button>
+
+                          {/* Desktop Dropdown */}
+                          {isWatchedModalOpen && (
+                            <>
+                              <div
+                                className="hidden sm:block fixed inset-0 z-40"
+                                onClick={() => setIsWatchedModalOpen(false)}
+                              />
+                              <div className="hidden sm:block absolute left-0 top-full mt-2 w-64 max-h-72 overflow-y-auto bg-zinc-950/85 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.9)] p-1.5 z-50 animate-in fade-in zoom-in-95 duration-150 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                                {watchedSeeds.map((seed) => {
+                                  const isSelected = activeSeed.key === seed.key;
+                                  return (
+                                    <button
+                                      key={seed.key}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedSeedKey(seed.key);
+                                        setIsWatchedModalOpen(false);
+                                      }}
+                                      className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left text-sm transition-colors cursor-pointer ${isSelected
+                                        ? "text-white font-bold bg-white/10"
+                                        : "text-zinc-300 hover:text-white hover:bg-white/[0.06] font-medium"
+                                        }`}
+                                    >
+                                      <span className="truncate">{seed.title}</span>
+                                      {isSelected && (
+                                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-white shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                        </svg>
+                                      )}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </h3>
+                    }
+                  >
+                    {isBecauseYouWatchedLoading
+                      ? [...Array(6)].map((_, i) => (
+                        <div key={i} className="w-[31%] sm:w-[155px] shrink-0 snap-start animate-pulse">
+                          <div className="aspect-[2/3] w-full rounded-xl bg-zinc-800" />
+                          <div className="h-3.5 bg-zinc-800 rounded w-3/4 mt-2" />
+                        </div>
+                      ))
+                      : becauseYouWatchedItems.map((item: TmdbItem, idx: number) => (
+                        <div key={`rec-${item.media_type}-${item.id}`} className="w-[31%] sm:w-[155px] shrink-0 snap-start">
+                          {renderItemCard(item, idx)}
+                        </div>
+                      ))}
+                  </Carousel>
+                )}
+
                 {/* Genres */}
                 <Carousel
                   title={
@@ -1095,6 +1273,109 @@ export default function DiscoverPage() {
           </div>
         )}
       </div>
+
+      {/* Because You Watched Bottom-Sheet Modal (Portal to body so it sits above Search, Cards, and BottomNav) */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <AnimatePresence>
+            {isWatchedModalOpen && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="sm:hidden fixed inset-0 z-[9999] bg-black/75 backdrop-blur-sm flex items-end justify-center"
+                onClick={() => setIsWatchedModalOpen(false)}
+              >
+                <motion.div
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={{ type: "spring", damping: 30, stiffness: 320 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg max-h-[82vh] flex flex-col bg-zinc-950/88 backdrop-blur-2xl border-t border-x border-white/10 rounded-t-3xl shadow-[0_-12px_50px_rgba(0,0,0,0.95)] overflow-hidden pb-[env(safe-area-inset-bottom)]"
+                >
+                  {/* Drag Handle */}
+                  <div className="flex justify-center pt-3 pb-1">
+                    <div className="w-10 h-1 rounded-full bg-zinc-700" />
+                  </div>
+
+                  {/* Modal Header */}
+                  <div className="flex items-start justify-between px-5 pt-2 pb-3 border-b border-white/5">
+                    <div>
+                      <h3 className="text-base sm:text-lg font-bold text-white">Because you watched …</h3>
+                      <p className="text-xs text-zinc-400 mt-0.5">Pick a title to get more like it</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsWatchedModalOpen(false)}
+                      className="p-1.5 rounded-full text-zinc-400 hover:text-white hover:bg-zinc-800/80 transition-colors cursor-pointer"
+                      aria-label="Close"
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  {/* Watched Titles List */}
+                  <div className="overflow-y-auto p-3 space-y-1.5 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                    {watchedSeeds.map((seed) => {
+                      const isSelected = activeSeed?.key === seed.key;
+                      return (
+                        <button
+                          key={seed.key}
+                          type="button"
+                          onClick={() => {
+                            setSelectedSeedKey(seed.key);
+                            setIsWatchedModalOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-3 p-2.5 rounded-2xl text-left transition-all cursor-pointer ${isSelected ? "bg-white/10" : "hover:bg-white/[0.05]"
+                            }`}
+                        >
+                          <div className="w-11 aspect-[2/3] rounded-lg overflow-hidden bg-zinc-900 shrink-0 border border-white/10">
+                            {seed.posterPath ? (
+                              <img
+                                src={`https://image.tmdb.org/t/p/w185${seed.posterPath}`}
+                                alt={seed.title}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[10px] text-zinc-600">
+                                —
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold text-white truncate">{seed.title}</p>
+                            <p className="text-xs text-zinc-400 mt-0.5">
+                              {seed.mediaType === "tv" ? "Series" : "Movie"}
+                              {seed.year ? ` • ${seed.year}` : ""}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 font-medium mt-0.5">
+                              {seed.statusLabel}
+                            </p>
+                          </div>
+
+                          {isSelected && (
+                            <div className="w-6 h-6 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow">
+                              <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                              </svg>
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
 
     </main>
   );
