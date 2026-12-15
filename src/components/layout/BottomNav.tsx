@@ -89,6 +89,14 @@ export function BottomNav() {
                 href={item.href}
                 className="group relative flex flex-col items-center justify-center gap-0.5 cursor-pointer min-w-[48px] py-0.5"
               >
+                {/* Soft borderless ambient glow behind active icon */}
+                {isActive && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0.5 w-8 h-6 rounded-full bg-[#2dd4bf]/25 blur-md"
+                  />
+                )}
+
                 {/* Icon with hover: scale + brighten, active: crisp stroke + brand color */}
                 <motion.div
                   whileHover={!isActive ? { scale: 1.12, color: "#e4e4e7" } : {}}
