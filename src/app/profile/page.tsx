@@ -8,6 +8,7 @@ import { useAppSelector } from '@/store';
 import { profileService } from '@/features/profile/api/profile.service';
 import { WatchHistoryItem, ProfileStats } from '@/features/profile/types';
 import { ProfileThemeProvider } from '@/features/profile/context/ProfileThemeContext';
+import { siteConfig } from '@/lib/constants/site';
 
 import { useQuery } from '@tanstack/react-query';
 
@@ -69,7 +70,7 @@ export default function ProfilePage() {
         <ProfileThemeProvider>
             <div className="min-h-screen bg-[#0a0a0a] text-white">
             <ProfileHeader />
-            <div className="w-full pb-20 mt-8">
+            <div className="w-full pb-28 sm:pb-32 mt-8">
                 <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-12">
 
                     {/* Stats Section */}
@@ -110,6 +111,17 @@ export default function ProfilePage() {
                             />
                         </>
                     )}
+
+                    {/* Minimal Brand Footer */}
+                    <footer className="pt-8 pb-2 flex flex-col items-center justify-center text-center select-none">
+                        <span className="text-5xl sm:text-7xl font-black tracking-tighter text-white">
+                            {siteConfig.name.replace(/\.$/, '')}
+                            <span className="text-[#2dd4bf]">.</span>
+                        </span>
+                        <p className="mt-2 text-[11px] sm:text-xs text-zinc-600 tracking-wide">
+                            © {new Date().getFullYear()} {siteConfig.name} All rights reserved.
+                        </p>
+                    </footer>
                 </div>
             </div>
         </div>
