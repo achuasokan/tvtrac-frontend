@@ -23,7 +23,7 @@ function TypewriterLabel({ text, isActive }: { text: string; isActive: boolean }
 
   if (!isActive) {
     return (
-      <span className="text-[10px] font-medium tracking-wide text-zinc-500 transition-colors duration-200 group-hover:text-zinc-200 whitespace-nowrap">
+      <span className="text-[9.5px] font-medium tracking-wide text-zinc-500 transition-colors duration-200 group-hover:text-zinc-200 whitespace-nowrap">
         {text}
       </span>
     );
@@ -32,7 +32,7 @@ function TypewriterLabel({ text, isActive }: { text: string; isActive: boolean }
   return (
     <motion.span
       key={`active-${text}`}
-      className="flex text-[10px] font-bold tracking-wide whitespace-nowrap"
+      className="flex text-[9.5px] font-bold tracking-wide whitespace-nowrap"
       style={{ color: BRAND_COLOR }}
     >
       {letters.map((letter, i) => (
@@ -73,9 +73,12 @@ export function BottomNav() {
   };
 
   return (
-    <div className="fixed bottom-0 left-0 w-full z-50 pointer-events-none">
-      <div className="w-full bg-black/70 backdrop-blur-2xl border-t border-white/5 shadow-[0_-8px_30px_rgba(0,0,0,0.35)] pointer-events-auto pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-md mx-auto flex items-center justify-around px-3 sm:px-4 pt-2 pb-1">
+    <div className="fixed bottom-2.5 sm:bottom-4 left-0 right-0 z-50 flex justify-center px-3 pointer-events-none pb-[env(safe-area-inset-bottom)]">
+      <nav
+        aria-label="Primary Navigation"
+        className="pointer-events-auto w-full max-w-[330px] sm:w-auto sm:min-w-[320px] bg-zinc-950/80 backdrop-blur-2xl border border-white/10 rounded-full shadow-[0_12px_40px_rgba(0,0,0,0.85)] px-2.5 sm:px-4 py-1.5"
+      >
+        <div className="flex items-center justify-around sm:gap-2.5">
           {navItems.map((item) => {
             const isActive = isItemActive(item.match, pathname);
             const Icon = item.icon;
@@ -84,34 +87,34 @@ export function BottomNav() {
               <Link
                 key={item.name}
                 href={item.href}
-                className="group relative flex flex-col items-center justify-center gap-1 cursor-pointer min-w-[56px]"
+                className="group relative flex flex-col items-center justify-center gap-0.5 cursor-pointer min-w-[48px] py-0.5"
               >
                 {/* Icon with hover: scale + brighten, active: crisp stroke + brand color */}
                 <motion.div
                   whileHover={!isActive ? { scale: 1.12, color: "#e4e4e7" } : {}}
                   animate={{
-                    scale: isActive ? 1.1 : 1,
+                    scale: isActive ? 1.08 : 1,
                     color: isActive ? BRAND_COLOR : "#71717a",
                   }}
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   className="relative flex items-center justify-center"
                 >
                   <Icon
-                    size={21}
+                    size={18}
                     strokeWidth={isActive ? 2.3 : 1.75}
                     fill="none"
                   />
                 </motion.div>
 
                 {/* Label — always visible */}
-                <div className="h-3.5 flex items-center justify-center">
+                <div className="h-3 flex items-center justify-center">
                   <TypewriterLabel text={item.name} isActive={isActive} />
                 </div>
               </Link>
             );
           })}
         </div>
-      </div>
+      </nav>
     </div>
   );
 }
