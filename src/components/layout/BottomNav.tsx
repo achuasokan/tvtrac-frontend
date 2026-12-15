@@ -1,19 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Home, BookmarkCheck, Flame, ListVideo, User } from "lucide-react";
+import { Home, Bookmark, Flame, Folders, User } from "lucide-react";
 
 const BRAND_COLOR = "#2dd4bf"; // Neon Teal (Green + Blue mix)
 
 const navItems = [
   { name: "Home", href: "/discover", icon: Home, match: "/discover" },
   { name: "Shorts", href: "/shorts", icon: Flame, match: "/shorts" },
-  { name: "Watchlist", href: "/watchlist", icon: BookmarkCheck, match: "/watchlist" },
-  { name: "Lists", href: "/lists", icon: ListVideo, match: "/lists" },
+  { name: "Watchlist", href: "/watchlist", icon: Bookmark, match: "/watchlist" },
+  { name: "Lists", href: "/lists", icon: Folders, match: "/lists" },
   { name: "Profile", href: "/profile", icon: User, match: "/profile" },
 ];
 
@@ -53,6 +54,7 @@ function TypewriterLabel({ text, isActive }: { text: string; isActive: boolean }
 export function BottomNav() {
   const pathname = usePathname();
   const { user, isLoading } = useSelector((state: RootState) => state.auth);
+  const [avatarError, setAvatarError] = useState(false);
 
   if (isLoading || !user || pathname === "/" || pathname === "/offline" || pathname === "/shorts") {
     return null;
@@ -107,11 +109,20 @@ export function BottomNav() {
                   transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   className="relative flex items-center justify-center"
                 >
-                  <Icon
-                    size={18}
-                    strokeWidth={isActive ? 2.3 : 1.75}
-                    fill="none"
-                  />
+                  {item.href === "/profile" && user.avatar && !avatarError ? (
+                    <img
+                      src={user.avatar}
+                      alt={user.name || "Profile"}
+                      onError={() => setAvatarError(true)}
+                      className="w-[18px] h-[18px] rounded-full object-cover"
+                    />
+                  ) : (
+                    <Icon
+                      size={18}
+                      strokeWidth={isActive ? 2.3 : 1.75}
+                      fill="none"
+                    />
+                  )}
                 </motion.div>
 
                 {/* Label — always visible */}
