@@ -54,39 +54,157 @@ function getPersonRoleLabel(person: TmdbItem): string | null {
   return dept;
 }
 
-function Carousel({ title, children }: { title: React.ReactNode, children: React.ReactNode }) {
+function Carousel({
+  title,
+  children,
+  trackClassName,
+  headerClassName = "mb-4",
+}: {
+  title: React.ReactNode;
+  children: React.ReactNode;
+  trackClassName?: string;
+  headerClassName?: string;
+}) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStateRef = useRef({
+    isDown: false,
+    startX: 0,
+    scrollLeft: 0,
+    hasDragged: false,
+  });
 
-  const scroll = (dir: 'left' | 'right') => {
+  const updateScrollBounds = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    updateScrollBounds();
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateScrollBounds);
+    observer.observe(el);
+    window.addEventListener("resize", updateScrollBounds);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateScrollBounds);
+    };
+  }, [children]);
+
+  const scroll = (dir: "left" | "right") => {
     if (scrollRef.current) {
       const { scrollLeft, clientWidth } = scrollRef.current;
       const amount = clientWidth * 0.75;
       scrollRef.current.scrollTo({
-        left: scrollLeft + (dir === 'left' ? -amount : amount),
-        behavior: 'smooth'
+        left: scrollLeft + (dir === "left" ? -amount : amount),
+        behavior: "smooth",
       });
     }
   };
 
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !scrollRef.current) return;
+    dragStateRef.current = {
+      isDown: true,
+      startX: e.pageX,
+      scrollLeft: scrollRef.current.scrollLeft,
+      hasDragged: false,
+    };
+  };
+
+  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!dragStateRef.current.isDown || !scrollRef.current) return;
+    const delta = e.pageX - dragStateRef.current.startX;
+    if (Math.abs(delta) > 5) {
+      if (!dragStateRef.current.hasDragged) {
+        dragStateRef.current.hasDragged = true;
+        setIsDragging(true);
+      }
+      e.preventDefault();
+      scrollRef.current.scrollLeft = dragStateRef.current.scrollLeft - delta;
+    }
+  };
+
+  const stopDragging = () => {
+    dragStateRef.current.isDown = false;
+    setIsDragging(false);
+    setTimeout(() => {
+      dragStateRef.current.hasDragged = false;
+    }, 0);
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragStateRef.current.hasDragged) {
+      e.preventDefault();
+      e.stopPropagation();
+      dragStateRef.current.hasDragged = false;
+    }
+  };
+
+  const baseTrackClass =
+    trackClassName ||
+    "flex items-center gap-3 sm:gap-4 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] pt-3 pb-4";
+
   return (
     <div className="relative">
-      <div className="flex items-center justify-between mb-4">
+      <div className={`flex items-center justify-between ${headerClassName}`}>
         {title}
-        <div className="hidden sm:flex items-center rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/80 bg-zinc-900/50 backdrop-blur-md overflow-hidden shadow-[0_0_15px_rgba(45,212,191,0.06)] group/nav">
-          <button onClick={() => scroll('left')} className="cursor-pointer w-8 h-7 flex items-center justify-center text-zinc-400 hover:text-[#2dd4bf] active:scale-95 transition-all duration-200">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 group-hover/nav:-translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" /></svg>
-          </button>
-          <div className="w-[1px] h-3.5 bg-zinc-800" />
-          <button onClick={() => scroll('right')} className="cursor-pointer w-8 h-7 flex items-center justify-center text-zinc-400 hover:text-[#2dd4bf] active:scale-95 transition-all duration-200">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 group-hover/nav:translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" /></svg>
-          </button>
-        </div>
       </div>
-      <div
-        ref={scrollRef}
-        className="flex items-center gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] pt-3 pb-4"
-      >
-        {children}
+      <div className="relative group/carousel">
+        {canScrollLeft && (
+          <div className="hidden sm:flex items-center absolute inset-y-0 left-0 z-20 pointer-events-none opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200">
+            <div className="absolute inset-y-0 left-0 w-14 bg-gradient-to-r from-[#050505] via-[#050505]/70 to-transparent" />
+            <button
+              type="button"
+              onClick={() => scroll("left")}
+              aria-label="Scroll left"
+              className="pointer-events-auto relative ml-1 w-9 h-9 rounded-full bg-zinc-900/90 hover:bg-zinc-800 backdrop-blur-md border border-white/15 hover:border-[#2dd4bf]/60 text-white hover:text-[#2dd4bf] shadow-[0_4px_20px_rgba(0,0,0,0.65)] flex items-center justify-center active:scale-95 transition-all duration-200 cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        <div
+          ref={scrollRef}
+          onScroll={updateScrollBounds}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={stopDragging}
+          onMouseLeave={stopDragging}
+          onClickCapture={handleClickCapture}
+          onDragStart={(e) => e.preventDefault()}
+          className={`${baseTrackClass} ${
+            isDragging
+              ? "snap-none cursor-grabbing select-none"
+              : "snap-x snap-mandatory sm:cursor-grab"
+          }`}
+        >
+          {children}
+        </div>
+
+        {canScrollRight && (
+          <div className="hidden sm:flex items-center justify-end absolute inset-y-0 right-0 z-20 pointer-events-none opacity-0 group-hover/carousel:opacity-100 transition-opacity duration-200">
+            <div className="absolute inset-y-0 right-0 w-14 bg-gradient-to-l from-[#050505] via-[#050505]/70 to-transparent" />
+            <button
+              type="button"
+              onClick={() => scroll("right")}
+              aria-label="Scroll right"
+              className="pointer-events-auto relative mr-1 w-9 h-9 rounded-full bg-zinc-900/90 hover:bg-zinc-800 backdrop-blur-md border border-white/15 hover:border-[#2dd4bf]/60 text-white hover:text-[#2dd4bf] shadow-[0_4px_20px_rgba(0,0,0,0.65)] flex items-center justify-center active:scale-95 transition-all duration-200 cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -312,20 +430,6 @@ export default function DiscoverPage() {
     router.replace(`${pathname}?q=${encodeURIComponent(term)}`, { scroll: false });
     addRecentSearch(term);
     setIsInputFocused(false);
-  };
-
-  const platformsRef = useRef<HTMLDivElement>(null);
-
-  const scrollLeft = () => {
-    if (platformsRef.current) {
-      platformsRef.current.scrollBy({ left: -300, behavior: "smooth" });
-    }
-  };
-
-  const scrollRight = () => {
-    if (platformsRef.current) {
-      platformsRef.current.scrollBy({ left: 300, behavior: "smooth" });
-    }
   };
 
   const handleToggleWatchlist = async (e: React.MouseEvent, item: TmdbItem) => {
@@ -794,33 +898,14 @@ export default function DiscoverPage() {
         {/* Platforms Section */}
         {!urlQuery.trim() && (
           <div className="mb-10">
-            <div className="flex items-center justify-between mb-6">
-              <h3 className="text-sm font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                </svg>
-                Browse by Platform
-              </h3>
-
-              {/* Scroll Controls Pill */}
-              <div className="hidden sm:flex items-center rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/80 bg-zinc-900/50 backdrop-blur-md overflow-hidden shadow-[0_0_15px_rgba(45,212,191,0.06)] group/nav">
-                <button onClick={scrollLeft} className="cursor-pointer w-8 h-7 flex items-center justify-center text-zinc-400 hover:text-[#2dd4bf] active:scale-95 transition-all duration-200">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 group-hover/nav:-translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 19l-7-7 7-7" />
-                  </svg>
-                </button>
-                <div className="w-[1px] h-3.5 bg-zinc-800" />
-                <button onClick={scrollRight} className="cursor-pointer w-8 h-7 flex items-center justify-center text-zinc-400 hover:text-[#2dd4bf] active:scale-95 transition-all duration-200">
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 group-hover/nav:translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-
-            <div
-              ref={platformsRef}
-              className="flex items-center overflow-x-auto gap-4 pt-3 pb-4 -mx-4 px-4 sm:mx-0 sm:px-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+            <Carousel
+              headerClassName="mb-6"
+              trackClassName="flex items-center overflow-x-auto gap-4 pt-3 pb-4 -mx-4 px-4 sm:mx-0 sm:px-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+              title={
+                <h3 className="text-xs sm:text-sm font-semibold text-zinc-400 uppercase tracking-[0.12em]">
+                  Browse by Platform
+                </h3>
+              }
             >
               {[
                 { id: 8, name: "Netflix", logoPath: "/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg" },
@@ -868,15 +953,17 @@ export default function DiscoverPage() {
                   </div>
                 </button>
               ))}
-            </div>
+            </Carousel>
           </div>
         )}
 
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-xl font-bold tracking-tight text-white">
-            {urlQuery.trim() ? "Search Results" : "Trending Now"}
-          </h2>
-        </div>
+        {urlQuery.trim() && (
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
+              Search Results
+            </h2>
+          </div>
+        )}
 
         {(urlQuery.trim() ? isSearchLoading : isTrendingLoading) ? (
           <div className="grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
@@ -1019,15 +1106,19 @@ export default function DiscoverPage() {
                 {/* TV Shows Section */}
                 {(trendingData || []).filter(item => item.media_type === "tv").length > 0 && (
                   <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-bold text-zinc-300 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-yellow-500" viewBox="0 0 20 20" fill="currentColor">
-                          <path fillRule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clipRule="evenodd" />
+                    <div className="flex items-center mb-4">
+                      <button
+                        type="button"
+                        onClick={() => router.push('/discover/tv')}
+                        className="group/heading inline-flex items-center text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white cursor-pointer"
+                      >
+                        <span>Trending Series</span>
+                        <span className="hidden sm:inline-block max-w-0 opacity-0 group-hover/heading:max-w-[70px] group-hover/heading:opacity-100 group-hover/heading:pl-2.5 overflow-hidden whitespace-nowrap text-xs font-semibold tracking-normal text-[#2dd4bf] transition-all duration-300 ease-out">
+                          See all
+                        </span>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="ml-1.5 h-4 w-4 sm:h-[18px] sm:w-[18px] text-zinc-400 group-hover/heading:text-[#2dd4bf] group-hover/heading:translate-x-0.5 transition-all duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                         </svg>
-                        TV Shows
-                      </h3>
-                      <button onClick={() => router.push('/discover/tv')} className="group flex items-center justify-center px-2 py-0.5 h-6 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/80 bg-zinc-900/50 backdrop-blur-md text-[9px] font-bold uppercase tracking-wider text-zinc-400 hover:text-[#2dd4bf] hover:shadow-[0_0_15px_rgba(45,212,191,0.06)] active:scale-95 transition-all duration-200 cursor-pointer">
-                        See All <span aria-hidden="true" className="ml-0.5 group-hover:translate-x-0.5 transition-transform duration-200">&rarr;</span>
                       </button>
                     </div>
                     <div className="grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
@@ -1039,15 +1130,19 @@ export default function DiscoverPage() {
                 {/* Movies Section */}
                 {(trendingData || []).filter(item => item.media_type === "movie").length > 0 && (
                   <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h3 className="text-lg font-bold text-zinc-300 flex items-center gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-yellow-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
+                    <div className="flex items-center mb-4">
+                      <button
+                        type="button"
+                        onClick={() => router.push('/discover/movies')}
+                        className="group/heading inline-flex items-center text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white cursor-pointer"
+                      >
+                        <span>Trending Movies</span>
+                        <span className="hidden sm:inline-block max-w-0 opacity-0 group-hover/heading:max-w-[70px] group-hover/heading:opacity-100 group-hover/heading:pl-2.5 overflow-hidden whitespace-nowrap text-xs font-semibold tracking-normal text-[#2dd4bf] transition-all duration-300 ease-out">
+                          See all
+                        </span>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="ml-1.5 h-4 w-4 sm:h-[18px] sm:w-[18px] text-zinc-400 group-hover/heading:text-[#2dd4bf] group-hover/heading:translate-x-0.5 transition-all duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                         </svg>
-                        Movies
-                      </h3>
-                      <button onClick={() => router.push('/discover/movies')} className="group flex items-center justify-center px-2 py-0.5 h-6 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/80 bg-zinc-900/50 backdrop-blur-md text-[9px] font-bold uppercase tracking-wider text-zinc-400 hover:text-[#2dd4bf] hover:shadow-[0_0_15px_rgba(45,212,191,0.06)] active:scale-95 transition-all duration-200 cursor-pointer">
-                        See All <span aria-hidden="true" className="ml-0.5 group-hover:translate-x-0.5 transition-transform duration-200">&rarr;</span>
                       </button>
                     </div>
                     <div className="grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
@@ -1066,7 +1161,7 @@ export default function DiscoverPage() {
                 {activeSeed && (isBecauseYouWatchedLoading || becauseYouWatchedItems.length > 0) && (
                   <Carousel
                     title={
-                      <h3 className="relative z-30 text-[15px] sm:text-xl font-bold text-white flex items-center gap-1.5 min-w-0 flex-nowrap">
+                      <h3 className="relative z-30 text-[15px] sm:text-xl font-semibold tracking-[-0.02em] text-white flex items-center gap-1.5 min-w-0 flex-nowrap">
                         <span className="shrink-0">Because you watched</span>
                         <div className="relative inline-flex min-w-0">
                           <button
@@ -1146,10 +1241,7 @@ export default function DiscoverPage() {
                 {/* Genres */}
                 <Carousel
                   title={
-                    <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01" />
-                      </svg>
+                    <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
                       Explore by Genre
                     </h3>
                   }
@@ -1180,10 +1272,7 @@ export default function DiscoverPage() {
                 {/* Franchises / Universes */}
                 <Carousel
                   title={
-                    <h3 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-                      </svg>
+                    <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white mb-2">
                       Explore by Universe & Franchise
                     </h3>
                   }
@@ -1213,10 +1302,7 @@ export default function DiscoverPage() {
 
                 <Carousel
                   title={
-                    <h3 className="text-xl font-bold text-white flex items-center gap-2 mb-2">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 4v16M17 4v16M3 8h4m10 0h4M3 12h18M3 16h4m10 0h4M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z" />
-                      </svg>
+                    <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white mb-2">
                       Top Studios
                     </h3>
                   }
