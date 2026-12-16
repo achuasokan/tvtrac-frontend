@@ -182,11 +182,10 @@ function Carousel({
           onMouseLeave={stopDragging}
           onClickCapture={handleClickCapture}
           onDragStart={(e) => e.preventDefault()}
-          className={`${baseTrackClass} ${
-            isDragging
-              ? "snap-none cursor-grabbing select-none"
-              : "snap-x snap-mandatory sm:cursor-grab"
-          }`}
+          className={`${baseTrackClass} ${isDragging
+            ? "snap-none cursor-grabbing select-none"
+            : "snap-x snap-mandatory sm:cursor-grab"
+            }`}
         >
           {children}
         </div>
@@ -353,13 +352,27 @@ export default function DiscoverPage() {
   const storageKey = user?.id ? `tvtrac_recent_searches_${user.id}` : "tvtrac_recent_searches";
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [isInputFocused, setIsInputFocused] = useState(false);
+  const [isSearchOpen, setIsSearchOpen] = useState(Boolean(urlQuery));
+  const [isHeaderVisible, setIsHeaderVisible] = useState(true);
   const searchContainerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const lastHeaderScrollYRef = useRef(0);
+  const headerIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Close recent searches floating dropdown when clicking/tapping outside
+  useEffect(() => {
+    if (urlQuery.trim()) {
+      setIsSearchOpen(true);
+    }
+  }, [urlQuery]);
+
+  // Close recent searches floating dropdown (and collapse empty search) when clicking/tapping outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
         setIsInputFocused(false);
+        if (!inputValue.trim()) {
+          setIsSearchOpen(false);
+        }
       }
     };
     document.addEventListener("mousedown", handleClickOutside);
@@ -368,7 +381,47 @@ export default function DiscoverPage() {
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("touchstart", handleClickOutside);
     };
-  }, []);
+  }, [inputValue]);
+
+  // Auto-hide sticky top header on mobile scroll (matching BottomNav hybrid behavior)
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.innerWidth >= 768 || isSearchOpen || inputValue.trim()) {
+        setIsHeaderVisible(true);
+        return;
+      }
+
+      const currentY = Math.max(0, window.scrollY);
+      const delta = currentY - lastHeaderScrollYRef.current;
+      const atBottom =
+        currentY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+
+      if (currentY <= 32 || atBottom) {
+        setIsHeaderVisible(true);
+      } else if (delta > 6) {
+        setIsHeaderVisible(false);
+      } else if (delta < -6) {
+        setIsHeaderVisible(true);
+      }
+
+      lastHeaderScrollYRef.current = currentY;
+
+      if (headerIdleTimerRef.current) {
+        clearTimeout(headerIdleTimerRef.current);
+      }
+      headerIdleTimerRef.current = setTimeout(() => {
+        setIsHeaderVisible(true);
+      }, 450);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (headerIdleTimerRef.current) {
+        clearTimeout(headerIdleTimerRef.current);
+      }
+    };
+  }, [isSearchOpen, inputValue]);
 
   // Safe client-side load (no SSR hydration mismatch) - Last 4 searches
   useEffect(() => {
@@ -835,61 +888,115 @@ export default function DiscoverPage() {
   return (
     <main className="flex-1 flex flex-col relative min-h-screen bg-[#050505] text-white pb-24 font-sans">
 
-      {/* Search Header */}
-      <div className="sticky top-0 z-40 bg-gradient-to-b from-[#050505] via-[#050505]/95 to-transparent pt-4 sm:pt-8 pb-3 sm:pb-5 px-3 sm:px-4">
-        <div ref={searchContainerRef} className="max-w-3xl mx-auto relative flex flex-col">
-          <div className="relative flex items-center">
-            <div className="group relative flex-1 flex items-center bg-zinc-950/80 hover:bg-zinc-950/95 border border-zinc-800/90 focus-within:border-[#2dd4bf]/70 focus-within:shadow-[0_0_35px_rgba(45,212,191,0.25)] rounded-tl-2xl sm:rounded-tl-3xl rounded-br-2xl sm:rounded-br-3xl rounded-tr-sm rounded-bl-sm transition-all duration-300 backdrop-blur-xl shadow-2xl">
-              <div className="absolute inset-y-0 left-3.5 sm:left-5 flex items-center pointer-events-none text-zinc-500 group-focus-within:text-[#2dd4bf] transition-colors duration-200">
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </div>
-              <input
-                type="text"
-                placeholder="Search movies, TV shows, actors, directors..."
-                value={inputValue}
-                onFocus={() => setIsInputFocused(true)}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && inputValue.trim()) {
-                    handleSelectRecentSearch(inputValue.trim());
-                  }
-                }}
-                className="w-full bg-transparent text-white py-3 sm:py-4 pl-11 sm:pl-14 pr-14 sm:pr-20 focus:outline-none text-sm sm:text-base placeholder:text-zinc-500 font-medium"
-              />
+      {/* Compact Brand & Expandable Search Header */}
+      <div
+        className={`sticky top-0 z-40 bg-gradient-to-b from-[#050505] via-[#050505]/95 to-transparent pt-4 sm:pt-6 pb-3 sm:pb-4 px-4 transition-all duration-200 ease-out md:translate-y-0 md:opacity-100 ${
+          isHeaderVisible || isSearchOpen || inputValue.trim()
+            ? "translate-y-0 opacity-100"
+            : "-translate-y-full opacity-0 pointer-events-none md:pointer-events-auto"
+        }`}
+      >
+        <div ref={searchContainerRef} className="w-full max-w-5xl mx-auto relative flex flex-col">
+          {!isSearchOpen && !inputValue.trim() ? (
+            <div className="flex items-center justify-between h-11 sm:h-12">
+              <span className="inline-flex items-baseline text-xl sm:text-2xl font-black tracking-tighter text-white select-none">
+                tvtrac<span className="text-[#2dd4bf]">.</span>
+              </span>
 
-              <div className="absolute inset-y-0 right-2 sm:right-2.5 flex items-center gap-1 sm:gap-1.5">
-                {inputValue.length > 0 && (
-                  <>
-                    <button
-                      onClick={() => setInputValue("")}
-                      className="p-1.5 sm:p-2 text-zinc-500 hover:text-white rounded-lg hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
-                      title="Clear search"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-                      </svg>
-                    </button>
-                    <div className="w-px h-5 sm:h-6 bg-zinc-800 mx-0.5"></div>
-                  </>
-                )}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSearchOpen(true);
+                    setIsInputFocused(true);
+                    setTimeout(() => searchInputRef.current?.focus(), 40);
+                  }}
+                  aria-label="Open search"
+                  title="Search"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 hover:border-[#2dd4bf]/50 text-zinc-300 hover:text-[#2dd4bf] flex items-center justify-center active:scale-95 transition-all cursor-pointer backdrop-blur-md"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-[18px] sm:w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </button>
 
                 <button
+                  type="button"
                   onClick={() => router.push("/discover/filter")}
-                  className="cursor-pointer flex items-center justify-center p-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-[#2dd4bf] border border-zinc-700/80 hover:border-[#2dd4bf]/50 shadow-md active:scale-95 transition-all"
+                  aria-label="Advanced Filters"
                   title="Advanced Filters"
+                  className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-zinc-900/80 hover:bg-zinc-800 border border-zinc-800/80 hover:border-[#2dd4bf]/50 text-zinc-300 hover:text-[#2dd4bf] flex items-center justify-center active:scale-95 transition-all cursor-pointer backdrop-blur-md"
                 >
-                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 stroke-[2]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-[18px] sm:w-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                   </svg>
                 </button>
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="max-w-3xl w-full mx-auto relative flex items-center animate-in fade-in duration-150">
+              <div className="group relative flex-1 flex items-center bg-zinc-950/85 hover:bg-zinc-950/95 border border-zinc-800/90 focus-within:border-[#2dd4bf]/70 focus-within:shadow-[0_0_35px_rgba(45,212,191,0.25)] rounded-tl-2xl sm:rounded-tl-3xl rounded-br-2xl sm:rounded-br-3xl rounded-tr-sm rounded-bl-sm transition-all duration-300 backdrop-blur-xl shadow-2xl">
+                <div className="absolute inset-y-0 left-3.5 sm:left-5 flex items-center pointer-events-none text-zinc-500 group-focus-within:text-[#2dd4bf] transition-colors duration-200">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 sm:h-6 sm:w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </div>
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Search movies, TV shows, actors, directors..."
+                  value={inputValue}
+                  onFocus={() => setIsInputFocused(true)}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && inputValue.trim()) {
+                      handleSelectRecentSearch(inputValue.trim());
+                    } else if (e.key === "Escape" && !inputValue.trim()) {
+                      setIsInputFocused(false);
+                      setIsSearchOpen(false);
+                    }
+                  }}
+                  className="w-full bg-transparent text-white py-2.5 sm:py-3.5 pl-11 sm:pl-14 pr-20 sm:pr-24 focus:outline-none text-sm sm:text-base placeholder:text-zinc-500 font-medium"
+                />
+
+                <div className="absolute inset-y-0 right-2 sm:right-2.5 flex items-center gap-1 sm:gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (inputValue.length > 0) {
+                        setInputValue("");
+                        searchInputRef.current?.focus();
+                      } else {
+                        setIsInputFocused(false);
+                        setIsSearchOpen(false);
+                      }
+                    }}
+                    className="p-1.5 sm:p-2 text-zinc-500 hover:text-white rounded-lg hover:bg-white/10 active:scale-95 transition-all cursor-pointer"
+                    title={inputValue.length > 0 ? "Clear search" : "Close search"}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                  <div className="w-px h-5 sm:h-6 bg-zinc-800 mx-0.5"></div>
+
+                  <button
+                    type="button"
+                    onClick={() => router.push("/discover/filter")}
+                    className="cursor-pointer flex items-center justify-center p-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-[#2dd4bf] border border-zinc-700/80 hover:border-[#2dd4bf]/50 shadow-md active:scale-95 transition-all"
+                    title="Advanced Filters"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 stroke-[2]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Recent Searches Floating Panel - Ultra-compact reversed cinema-ticket shape */}
-          {isInputFocused && !inputValue.trim() && (
+          {(isSearchOpen || inputValue.trim()) && isInputFocused && !inputValue.trim() && (
             <div className="absolute top-full left-0 right-0 mt-1 z-50 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800/90 rounded-tr-xl sm:rounded-tr-2xl rounded-bl-xl sm:rounded-bl-2xl rounded-tl-xs rounded-br-xs px-2 py-1.5 sm:px-2.5 sm:py-2 shadow-[0_8px_25px_rgba(0,0,0,0.85)] animate-in fade-in zoom-in-95 duration-150">
               {recentSearches.length > 0 ? (
                 <>
