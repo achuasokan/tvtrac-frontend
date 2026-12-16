@@ -25,6 +25,7 @@ interface TmdbItem {
   release_date?: string;
   first_air_date?: string;
   known_for_department?: string;
+  known_for_title?: string;
   gender?: number;
   known_for?: Array<{
     id: number;
@@ -243,6 +244,15 @@ export default function DiscoverPage() {
       const movies = movieData.results?.filter((item: any) => item.poster_path).map((item: any) => ({ ...item, media_type: 'movie' })) || [];
       return [...tvShows, ...movies];
     }
+  });
+
+  const { data: trendingPeople = [], isLoading: isTrendingPeopleLoading } = useQuery({
+    queryKey: ['trending-people'],
+    queryFn: async () => {
+      const data = await tmdbService.getTrendingPeople().catch(() => ({ results: [] }));
+      return (data?.results || []).filter((person: any) => person.profile_path);
+    },
+    staleTime: 1000 * 60 * 60 * 6, // 6 hours
   });
 
   const [selectedSeedKey, setSelectedSeedKey] = useState<string | null>(null);
@@ -751,6 +761,47 @@ export default function DiscoverPage() {
     </motion.div>
   );
 
+  const renderPersonCard = (person: TmdbItem, showRole: boolean = true) => {
+    const subtitle = showRole ? getPersonRoleLabel(person) : null;
+    return (
+      <div
+        key={`person-${person.id}`}
+        onClick={() => {
+          if (urlQuery.trim()) {
+            addRecentSearch(urlQuery.trim());
+          }
+          router.push(`/person/${person.id}`);
+        }}
+        className="shrink-0 w-24 sm:w-28 md:w-32 flex flex-col items-center text-center group/person cursor-pointer pt-2.5 pb-1 px-1 snap-start"
+      >
+        <div className="relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden bg-zinc-900 border-2 border-zinc-800/80 group-hover/person:border-[#2dd4bf] group-hover/person:scale-105 shadow-xl group-hover/person:shadow-[0_0_20px_rgba(45,212,191,0.2)] transition-all duration-300 mb-2.5">
+          {person.profile_path ? (
+            <img
+              src={`https://image.tmdb.org/t/p/w185${person.profile_path}`}
+              alt={person.name}
+              className="w-full h-full object-cover"
+              loading="lazy"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-zinc-600 bg-zinc-900">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 sm:h-12 sm:w-12" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
+              </svg>
+            </div>
+          )}
+        </div>
+        <p className="text-xs sm:text-sm font-bold text-zinc-200 truncate w-full group-hover/person:text-[#2dd4bf] transition-colors">
+          {person.name}
+        </p>
+        {subtitle && (
+          <span className="text-[11px] sm:text-xs text-zinc-400 font-medium truncate w-full mt-0.5">
+            {subtitle}
+          </span>
+        )}
+      </div>
+    );
+  };
+
   if (isAuthLoading || !user) {
     return (
       <div className="flex-1 flex items-center justify-center min-h-screen bg-[#050505]">
@@ -1010,47 +1061,7 @@ export default function DiscoverPage() {
                           </h3>
                         }
                       >
-                        {peopleResults.map((person) => (
-                          <div
-                            key={`person-${person.id}`}
-                            onClick={() => {
-                              if (urlQuery.trim()) {
-                                addRecentSearch(urlQuery.trim());
-                              }
-                              router.push(`/person/${person.id}`);
-                            }}
-                            className="shrink-0 w-24 sm:w-28 md:w-32 flex flex-col items-center text-center group/person cursor-pointer pt-2.5 pb-1 px-1 snap-start"
-                          >
-                            <div className="relative w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full overflow-hidden bg-zinc-900 border-2 border-zinc-800/80 group-hover/person:border-[#2dd4bf] group-hover/person:scale-105 shadow-xl group-hover/person:shadow-[0_0_20px_rgba(45,212,191,0.2)] transition-all duration-300 mb-2.5">
-                              {person.profile_path ? (
-                                <img
-                                  src={`https://image.tmdb.org/t/p/w185${person.profile_path}`}
-                                  alt={person.name}
-                                  className="w-full h-full object-cover"
-                                  loading="lazy"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-zinc-600 bg-zinc-900">
-                                  <svg xmlns="http://www.w3.org/2000/svg" className="h-10 w-10 sm:h-12 sm:w-12" viewBox="0 0 20 20" fill="currentColor">
-                                    <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
-                                  </svg>
-                                </div>
-                              )}
-                            </div>
-                            <p className="text-xs sm:text-sm font-bold text-zinc-200 truncate w-full group-hover/person:text-[#2dd4bf] transition-colors">
-                              {person.name}
-                            </p>
-                            {(() => {
-                              const role = getPersonRoleLabel(person);
-                              if (!role) return null;
-                              return (
-                                <span className="text-[11px] sm:text-xs text-zinc-400 font-medium truncate w-full mt-0.5">
-                                  {role}
-                                </span>
-                              );
-                            })()}
-                          </div>
-                        ))}
+                        {peopleResults.map((person) => renderPersonCard(person, true))}
                       </Carousel>
                     )}
 
@@ -1353,6 +1364,27 @@ export default function DiscoverPage() {
                     })}
                   </div>
                 </Carousel>
+
+                {/* Trending Actors & Directors */}
+                {(isTrendingPeopleLoading || trendingPeople.length > 0) && (
+                  <Carousel
+                    title={
+                      <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
+                        Trending Actors &amp; Directors
+                      </h3>
+                    }
+                  >
+                    {isTrendingPeopleLoading
+                      ? [...Array(8)].map((_, i) => (
+                        <div key={`person-skel-${i}`} className="shrink-0 w-24 sm:w-28 md:w-32 flex flex-col items-center pt-2.5 pb-1 px-1 animate-pulse">
+                          <div className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 rounded-full bg-zinc-800 mb-2.5" />
+                          <div className="h-3.5 w-16 bg-zinc-800 rounded mb-1" />
+                          <div className="h-2.5 w-10 bg-zinc-800/70 rounded" />
+                        </div>
+                      ))
+                      : trendingPeople.map((person: TmdbItem) => renderPersonCard(person, false))}
+                  </Carousel>
+                )}
 
               </div>
             )}

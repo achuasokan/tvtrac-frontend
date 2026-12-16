@@ -16,6 +16,11 @@ export const tmdbService = {
     return res.data;
   },
 
+  getTrendingPeople: async (page: number | string = 1) => {
+    const res = await api.get(`/tmdb/trending/person?page=${page}`);
+    return res.data;
+  },
+
   discoverByNetwork: async (networkId: string, page: number | string = 1, filter: string = 'tv', region: string = 'US') => {
     const res = await api.get(`/tmdb/network/${networkId}?page=${page}&filter=${filter}&region=${region}`);
     return res.data;
