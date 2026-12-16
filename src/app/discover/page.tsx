@@ -556,6 +556,19 @@ export default function DiscoverPage() {
     "Sci-Fi & Fantasy", "Soap", "Talk", "War & Politics", "Western"
   ];
 
+  const themes = [
+    { name: "Based on a True Story", id: "9672" },
+    { name: "Based on a Book", id: "818" },
+    { name: "True Crime", id: "10714" },
+    { name: "Time Travel", id: "4379" },
+    { name: "Heist & Con", id: "10051" },
+    { name: "Plot Twist", id: "10685" },
+    { name: "Survival", id: "10349" },
+    { name: "Dystopian", id: "4565" },
+    { name: "Whodunit", id: "10718" },
+    { name: "Cyberpunk", id: "12190" },
+  ];
+
   const franchises = [
     { name: "MCU", id: 420, type: "company" },
     { name: "DCU", id: 229266, type: "keyword" },
@@ -593,7 +606,7 @@ export default function DiscoverPage() {
   ];
 
   const { data: genreImages = {} } = useQuery({
-    queryKey: ['genre-images'],
+    queryKey: ['genre-images-v2'],
     queryFn: async () => {
       const images: Record<string, string> = {};
 
@@ -604,6 +617,15 @@ export default function DiscoverPage() {
             const firstWithBackdrop = data.results?.find((item: any) => item.backdrop_path);
             if (firstWithBackdrop) {
               images[name] = `https://image.tmdb.org/t/p/w780${firstWithBackdrop.backdrop_path}`;
+            }
+          } catch { }
+        }),
+        ...themes.map(async (t) => {
+          try {
+            const data = await tmdbService.discoverByKeyword(t.id, "type=movie");
+            const firstWithBackdrop = data.results?.find((item: any) => item.backdrop_path);
+            if (firstWithBackdrop) {
+              images[t.name] = `https://image.tmdb.org/t/p/w780${firstWithBackdrop.backdrop_path}`;
             }
           } catch { }
         }),
@@ -1274,6 +1296,37 @@ export default function DiscoverPage() {
                         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent opacity-80 transition-opacity duration-300" />
                         <span className="relative z-10 font-bold text-[13px] sm:text-sm tracking-wide text-zinc-100 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] transition-transform duration-300">
                           {name}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </Carousel>
+
+                {/* Explore by Theme */}
+                <Carousel
+                  title={
+                    <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
+                      Explore by Theme
+                    </h3>
+                  }
+                >
+                  <div className="contents [&:has(button:hover)_button:not(:hover)]:opacity-40 transition-all">
+                    {themes.map(theme => (
+                      <button
+                        key={theme.id}
+                        onClick={() => router.push(`/discover/theme/${theme.id}/${encodeURIComponent(theme.name)}`)}
+                        className="group/theme cursor-pointer flex-shrink-0 snap-start w-40 sm:w-48 relative h-[84px] sm:h-24 rounded-xl bg-zinc-900 overflow-hidden flex items-end justify-start p-3 text-left shadow-md transition-all duration-300 border border-zinc-800/80 hover:border-white/25"
+                      >
+                        {genreImages[theme.name] && (
+                          <img
+                            src={genreImages[theme.name]}
+                            alt={theme.name}
+                            className="absolute inset-0 w-full h-full object-cover opacity-75 group-hover/theme:opacity-90 group-hover/theme:scale-105 transition-all duration-500"
+                          />
+                        )}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/10 transition-opacity duration-300" />
+                        <span className="relative z-10 font-semibold text-xs sm:text-[13px] leading-snug tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.95)]">
+                          {theme.name}
                         </span>
                       </button>
                     ))}
