@@ -117,8 +117,6 @@ export default function ThemeDiscoverPage() {
         tmdbId: item.id.toString(),
         mediaType: item.media_type,
         isAdded,
-        title: item.title || item.name,
-        posterPath: item.poster_path || undefined,
       });
     } catch (error) {
       console.error("Failed to update watchlist:", error);
