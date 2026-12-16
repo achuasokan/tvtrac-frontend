@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
 import { usePathname } from "next/navigation";
@@ -55,6 +55,53 @@ export function BottomNav() {
   const pathname = usePathname();
   const { user, isLoading } = useSelector((state: RootState) => state.auth);
   const [avatarError, setAvatarError] = useState(false);
+  const [isVisible, setIsVisible] = useState(true);
+  const lastScrollYRef = useRef(0);
+  const idleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setIsVisible(true);
+    lastScrollYRef.current = typeof window !== "undefined" ? window.scrollY : 0;
+  }, [pathname]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (window.innerWidth >= 768) {
+        setIsVisible(true);
+        return;
+      }
+
+      const currentY = Math.max(0, window.scrollY);
+      const delta = currentY - lastScrollYRef.current;
+      const atBottom =
+        currentY + window.innerHeight >= document.documentElement.scrollHeight - 40;
+
+      if (currentY <= 32 || atBottom) {
+        setIsVisible(true);
+      } else if (delta > 6) {
+        setIsVisible(false);
+      } else if (delta < -6) {
+        setIsVisible(true);
+      }
+
+      lastScrollYRef.current = currentY;
+
+      if (idleTimerRef.current) {
+        clearTimeout(idleTimerRef.current);
+      }
+      idleTimerRef.current = setTimeout(() => {
+        setIsVisible(true);
+      }, 450);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (idleTimerRef.current) {
+        clearTimeout(idleTimerRef.current);
+      }
+    };
+  }, []);
 
   if (isLoading || !user || pathname === "/" || pathname === "/offline" || pathname === "/shorts") {
     return null;
@@ -75,10 +122,16 @@ export function BottomNav() {
   };
 
   return (
-    <div className="fixed bottom-2.5 sm:bottom-4 left-0 right-0 z-50 flex justify-center px-3 pointer-events-none pb-[env(safe-area-inset-bottom)]">
+    <div
+      className={`fixed bottom-2.5 sm:bottom-4 left-0 right-0 z-50 flex justify-center px-3 pointer-events-none pb-[env(safe-area-inset-bottom)] transition-all duration-200 ease-out md:translate-y-0 md:opacity-100 ${
+        isVisible ? "translate-y-0 opacity-100" : "translate-y-24 opacity-0"
+      }`}
+    >
       <nav
         aria-label="Primary Navigation"
-        className="pointer-events-auto w-full max-w-[330px] sm:w-auto sm:min-w-[320px] bg-zinc-950/80 backdrop-blur-2xl border border-white/10 rounded-full shadow-[0_12px_40px_rgba(0,0,0,0.85)] px-2.5 sm:px-4 py-1.5"
+        className={`${
+          isVisible ? "pointer-events-auto" : "pointer-events-none md:pointer-events-auto"
+        } w-full max-w-[330px] sm:w-auto sm:min-w-[320px] bg-zinc-950/80 backdrop-blur-2xl border border-white/10 rounded-full shadow-[0_12px_40px_rgba(0,0,0,0.85)] px-2.5 sm:px-4 py-1.5`}
       >
         <div className="flex items-center justify-around sm:gap-2.5">
           {navItems.map((item) => {
