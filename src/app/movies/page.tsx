@@ -6,6 +6,7 @@ import { RootState } from '@/store';
 import { useRouter } from 'next/navigation';
 import { WatchlistMovieSection } from '@/components/watchlist/WatchlistMovieSection';
 import { UpcomingMovieSection } from '@/components/watchlist/UpcomingMovieSection';
+import { RandomPickButton } from '@/components/watchlist/RandomPickButton';
 
 export default function MoviesPage() {
     const { user, isLoading: isAuthLoading } = useSelector((state: RootState) => state.auth);
@@ -54,7 +55,10 @@ export default function MoviesPage() {
                 </div>
 
                 {/* Header Area */}
-                <div className="flex justify-end mb-8 gap-4 sticky top-[72px] z-30">
+                <div className="flex justify-end items-center mb-8 gap-2 sticky top-[72px] z-30">
+                    {activeTab === 'watchlist' && hasMovies && (
+                        <RandomPickButton ids={user.watchlistMovies || []} mediaType="movie" />
+                    )}
                     {/* View Toggle */}
                     {hasMovies && (
                         <div className="flex bg-[#111111] rounded p-0.5 border border-zinc-800/60 self-start sm:self-auto shrink-0 shadow-sm">

@@ -9,6 +9,7 @@ import { tmdbService } from "@/services/tmdb.service";
 import { useToggleWatchlist } from "@/hooks/useToggleWatchlist";
 import { setUser } from "@/store/slices/authSlice";
 import { InfiniteScroll } from "@/components/ui/InfiniteScroll";
+import { RandomPickButton } from "@/components/watchlist/RandomPickButton";
 import { motion } from "framer-motion";
 import { useInfiniteQuery } from "@tanstack/react-query";
 
@@ -470,6 +471,8 @@ export default function AdvancedFilterPage() {
       return true;
     });
   }, [data]);
+  const pickIds = useMemo(() => results.map((item: TmdbItem) => item.id), [results]);
+  const pickMediaType: "movie" | "tv" = type === "movie" ? "movie" : "tv";
   const totalResults = data?.pages[0]?.totalResults || null;
   const totalPages = data?.pages[0]?.totalPages || 1;
   const errorMsg = isError ? "TMDB servers are currently overloaded. Please try again in a moment." : null;
@@ -701,35 +704,61 @@ export default function AdvancedFilterPage() {
       <div className="sticky top-0 z-40 bg-[#050505]/90 backdrop-blur-xl border-b border-zinc-800/80 shadow-[0_10px_30px_rgba(0,0,0,0.7)]">
 
         <div className="max-w-7xl mx-auto px-4 py-3 sm:py-3.5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
 
-            {/* Title & Back Button */}
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <button
-                onClick={() => router.push("/discover")}
-                aria-label="Back to Discover"
-                className="group flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 border border-zinc-800/90 text-zinc-400 hover:text-white hover:border-[#2dd4bf]/50 hover:bg-zinc-850 hover:shadow-[0_0_15px_rgba(45,212,191,0.18)] active:scale-95 transition-all duration-200 cursor-pointer"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 group-hover:-translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-                </svg>
-              </button>
+            {/* Row 1 on Mobile: Back + Title + Mobile Actions */}
+            <div className="flex items-center justify-between gap-2 w-full sm:w-auto">
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                <button
+                  onClick={() => router.push("/discover")}
+                  aria-label="Back to Discover"
+                  className="group flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm bg-zinc-900/90 border border-zinc-800/90 text-zinc-400 hover:text-white hover:border-[#2dd4bf]/50 hover:bg-zinc-850 hover:shadow-[0_0_15px_rgba(45,212,191,0.18)] active:scale-95 transition-all duration-200 cursor-pointer shrink-0"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 group-hover:-translate-x-0.5 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                  </svg>
+                </button>
 
-              <div className="flex items-center gap-2.5 sm:gap-3">
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white flex items-center gap-2">
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                   Filter
                 </h1>
               </div>
-            </div>
 
-            {/* Top Bar Actions */}
-            <div className="flex items-center gap-2.5 self-start sm:self-auto w-full sm:w-auto justify-between sm:justify-start">
-
-              {/* Type Toggle */}
-              <div className="flex bg-zinc-950/90 p-1 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/90 shadow-inner backdrop-blur-md">
+              {/* Mobile-only right actions (plenty of room on Row 1) */}
+              <div className="flex sm:hidden items-center gap-2 shrink-0">
+                <RandomPickButton ids={pickIds} mediaType={pickMediaType} />
                 <button
                   type="button"
-                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'tv'
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={`cursor-pointer flex items-center gap-1.5 text-xs font-black px-3 py-1.5 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm transition-all duration-200 active:scale-95 outline-none focus:outline-none focus:ring-0 ${showFilters || activeFilterCount > 0
+                    ? 'bg-gradient-to-r from-[#2dd4bf] to-[#14b8a6] text-black shadow-[0_0_20px_rgba(45,212,191,0.35)] border border-[#2dd4bf]'
+                    : 'bg-zinc-900/90 hover:bg-zinc-850 text-zinc-300 hover:text-white border border-zinc-800 hover:border-[#2dd4bf]/40'
+                    }`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                  </svg>
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none bg-black text-[#2dd4bf]">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                  <svg xmlns="http://www.w3.org/2000/svg" className={`h-3.5 w-3.5 transition-transform duration-200 ${showFilters ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2 on Mobile / Right Side on Desktop */}
+            <div className="flex items-center gap-2.5 w-full sm:w-auto">
+
+              {/* Type Toggle (full-width evenly spaced on mobile, auto on desktop) */}
+              <div className="grid grid-cols-3 sm:flex w-full sm:w-auto bg-zinc-950/90 p-1 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm border border-zinc-800/90 shadow-inner backdrop-blur-md">
+                <button
+                  type="button"
+                  className={`cursor-pointer whitespace-nowrap px-3 sm:px-3.5 py-1.5 text-xs transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'tv'
                     ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black'
                     : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
                     }`}
@@ -739,7 +768,7 @@ export default function AdvancedFilterPage() {
                 </button>
                 <button
                   type="button"
-                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'movie'
+                  className={`cursor-pointer whitespace-nowrap px-3 sm:px-3.5 py-1.5 text-xs transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'movie'
                     ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black'
                     : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
                     }`}
@@ -749,7 +778,7 @@ export default function AdvancedFilterPage() {
                 </button>
                 <button
                   type="button"
-                  className={`cursor-pointer px-3 sm:px-3.5 py-1.5 text-xs font-bold transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'anime'
+                  className={`cursor-pointer whitespace-nowrap px-3 sm:px-3.5 py-1.5 text-xs transition-colors duration-150 outline-none focus:outline-none focus:ring-0 ${type === 'anime'
                     ? 'bg-zinc-850 text-white shadow-[0_0_12px_rgba(45,212,191,0.2)] border border-[#2dd4bf]/50 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-black'
                     : 'border border-transparent text-zinc-400 hover:text-zinc-200 rounded-tl-lg rounded-br-lg rounded-tr-xs rounded-bl-xs font-semibold'
                     }`}
@@ -759,29 +788,33 @@ export default function AdvancedFilterPage() {
                 </button>
               </div>
 
-              {/* Filters Toggle Button */}
-              <button
-                type="button"
-                onClick={() => setShowFilters(!showFilters)}
-                className={`cursor-pointer flex items-center gap-2 text-xs font-black px-3.5 py-2 sm:px-4 sm:py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm transition-all duration-200 active:scale-95 outline-none focus:outline-none focus:ring-0 ${showFilters || activeFilterCount > 0
-                  ? 'bg-gradient-to-r from-[#2dd4bf] to-[#14b8a6] text-black shadow-[0_0_20px_rgba(45,212,191,0.35)] border border-[#2dd4bf]'
-                  : 'bg-zinc-900/90 hover:bg-zinc-850 text-zinc-300 hover:text-white border border-zinc-800 hover:border-[#2dd4bf]/40 hover:shadow-[0_0_15px_rgba(45,212,191,0.12)]'
-                  }`}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-                </svg>
-                <span>Filters</span>
-                {activeFilterCount > 0 && (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${showFilters || activeFilterCount > 0 ? 'bg-black text-[#2dd4bf]' : 'bg-[#2dd4bf] text-black'
-                    }`}>
-                    {activeFilterCount}
-                  </span>
-                )}
-                <svg xmlns="http://www.w3.org/2000/svg" className={`h-3.5 w-3.5 transition-transform duration-200 ${showFilters ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M19 9l-7 7-7-7" />
-                </svg>
-              </button>
+              {/* Desktop-only Pick & Filters Buttons */}
+              <div className="hidden sm:flex items-center gap-2.5 shrink-0">
+                <RandomPickButton ids={pickIds} mediaType={pickMediaType} />
+
+                <button
+                  type="button"
+                  onClick={() => setShowFilters(!showFilters)}
+                  className={`cursor-pointer flex items-center gap-2 text-xs font-black px-3.5 py-2 sm:px-4 sm:py-2 rounded-tl-xl rounded-br-xl rounded-tr-sm rounded-bl-sm transition-all duration-200 active:scale-95 outline-none focus:outline-none focus:ring-0 ${showFilters || activeFilterCount > 0
+                    ? 'bg-gradient-to-r from-[#2dd4bf] to-[#14b8a6] text-black shadow-[0_0_20px_rgba(45,212,191,0.35)] border border-[#2dd4bf]'
+                    : 'bg-zinc-900/90 hover:bg-zinc-850 text-zinc-300 hover:text-white border border-zinc-800 hover:border-[#2dd4bf]/40 hover:shadow-[0_0_15px_rgba(45,212,191,0.12)]'
+                    }`}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                  </svg>
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${showFilters || activeFilterCount > 0 ? 'bg-black text-[#2dd4bf]' : 'bg-[#2dd4bf] text-black'
+                      }`}>
+                      {activeFilterCount}
+                    </span>
+                  )}
+                  <svg xmlns="http://www.w3.org/2000/svg" className={`h-3.5 w-3.5 transition-transform duration-200 ${showFilters ? 'rotate-180' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 

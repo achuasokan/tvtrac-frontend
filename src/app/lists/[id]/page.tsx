@@ -198,7 +198,18 @@ export default function ListDetailsPage() {
     if (!isCurated || !curatedDef || !lists) return false;
     return lists.some(l => l.name.trim() === curatedDef.name.trim() && l.description?.includes("[tvtrac curated copy]"));
   }, [isCurated, curatedDef, lists]);
-  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const isSearchModalOpen = !isCurated && searchParams?.get("add") === "1";
+  const setIsSearchModalOpen = (open: boolean) => {
+    const params = new URLSearchParams(searchParams?.toString() || "");
+    if (open) {
+      params.set("add", "1");
+    } else {
+      params.delete("add");
+      params.delete("q");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
   const [itemsDetails, setItemsDetails] = useState<Record<string, any>>(() => {
     return Object.fromEntries(userItemsDetailsCache);
   });
@@ -612,15 +623,15 @@ export default function ListDetailsPage() {
 
   return (
     <div className="min-h-screen bg-black pb-24 relative overflow-x-hidden">
-      {/* Subtle Ambient Backdrop Glow */}
+      {/* Ambient Backdrop Glow */}
       {heroBackdrop && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-56 sm:h-72 overflow-hidden z-0">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-64 sm:h-80 md:h-96 overflow-hidden z-0">
           <img
             src={heroBackdrop}
             alt=""
-            className="w-full h-full object-cover opacity-45 blur-3xl scale-125"
+            className="w-full h-full object-cover opacity-65 blur-2xl scale-110"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/60 to-black" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/45 to-black" />
         </div>
       )}
       {/* Compact Sticky Header */}
