@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useToggleWatched } from '@/features/watchlist/api/useWatchlist';
 import { WatchlistSection } from '@/components/watchlist/WatchlistSection';
 import { UpcomingSection } from '@/components/watchlist/UpcomingSection';
+import { RandomPickButton } from '@/components/watchlist/RandomPickButton';
 
 export default function ShowsPage() {
     const { user, isLoading: isAuthLoading } = useSelector((state: RootState) => state.auth);
@@ -104,7 +105,10 @@ export default function ShowsPage() {
                 </div>
 
                 {/* Header Area */}
-                <div className="flex justify-end mb-8 gap-4 sticky top-[108px] z-30">
+                <div className="flex justify-end items-center mb-8 gap-2 sticky top-[108px] z-30">
+                    {activeTab === 'watchlist' && activeSubCategory !== 'history' && hasShows && (
+                        <RandomPickButton ids={user.watchlistShows || []} mediaType="tv" />
+                    )}
                     {/* View Toggle */}
                     {hasShows && (
                         <div className="flex bg-[#111111] rounded p-0.5 border border-zinc-800/60 self-start sm:self-auto shrink-0 shadow-sm">

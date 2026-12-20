@@ -612,15 +612,15 @@ export default function ListDetailsPage() {
 
   return (
     <div className="min-h-screen bg-black pb-24 relative overflow-x-hidden">
-      {/* Subtle Ambient Backdrop Glow */}
+      {/* Ambient Backdrop Glow */}
       {heroBackdrop && (
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-56 sm:h-72 overflow-hidden z-0">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-64 sm:h-80 md:h-96 overflow-hidden z-0">
           <img
             src={heroBackdrop}
             alt=""
-            className="w-full h-full object-cover opacity-45 blur-3xl scale-125"
+            className="w-full h-full object-cover opacity-65 blur-2xl scale-110"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/60 to-black" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/15 via-black/45 to-black" />
         </div>
       )}
       {/* Compact Sticky Header */}
