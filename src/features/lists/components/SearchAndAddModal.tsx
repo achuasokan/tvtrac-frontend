@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { AppDispatch, RootState } from "@/store";
 import { addMovieToList, removeMovieFromList } from "@/features/lists/store/listSlice";
 import { api } from "@/lib/api";
@@ -15,15 +16,18 @@ interface SearchAndAddModalProps {
 
 export function SearchAndAddModal({ isOpen, onClose, listId }: SearchAndAddModalProps) {
   const dispatch = useDispatch<AppDispatch>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const pathname = usePathname();
   const { lists } = useSelector((state: RootState) => state.lists);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => searchParams?.get("q") || "");
   const [results, setResults] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [trending, setTrending] = useState<any[]>([]);
   const [isLoadingTrending, setIsLoadingTrending] = useState(false);
-  const [previewImage, setPreviewImage] = useState<{ url: string, alt: string } | null>(null);
+  const [previewImage, setPreviewImage] = useState<{ url: string; alt: string } | null>(null);
   
   // Pagination
   const [page, setPage] = useState(1);
@@ -43,7 +47,10 @@ export function SearchAndAddModal({ isOpen, onClose, listId }: SearchAndAddModal
       setHasInteracted(false);
       setPage(1);
       setHasMore(false);
-    } else if (query.trim() === "" && trending.length === 0) {
+      return;
+    }
+
+    if (query.trim() === "" && trending.length === 0) {
       const fetchTrending = async () => {
         setIsLoadingTrending(true);
         try {
@@ -57,7 +64,25 @@ export function SearchAndAddModal({ isOpen, onClose, listId }: SearchAndAddModal
       };
       fetchTrending();
     }
-  }, [isOpen, query]);
+  }, [isOpen, query, trending.length]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const syncTimer = setTimeout(() => {
+      const params = new URLSearchParams(searchParams?.toString() || "");
+      const currentUrlQ = params.get("q") || "";
+      const nextQ = query.trim();
+      if (currentUrlQ === nextQ) return;
+      if (nextQ) {
+        params.set("q", nextQ);
+      } else {
+        params.delete("q");
+      }
+      const qs = params.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }, 300);
+    return () => clearTimeout(syncTimer);
+  }, [isOpen, query, searchParams, pathname, router]);
 
   useEffect(() => {
     const delayDebounceFn = setTimeout(async () => {
@@ -130,11 +155,29 @@ export function SearchAndAddModal({ isOpen, onClose, listId }: SearchAndAddModal
       setProcessingId(null);
     }
   };
+  const handleOpenItem = (item: any) => {
+    const mediaType = item.media_type === 'tv' ? 'tv' : 'movie';
+    const nextParams = new URLSearchParams(searchParams?.toString() || "");
+    nextParams.set("add", "1");
+    if (query.trim()) {
+      nextParams.set("q", query.trim());
+    } else {
+      nextParams.delete("q");
+    }
+    router.replace(`${pathname}?${nextParams.toString()}`, { scroll: false });
+    router.push(`/title/${mediaType}/${item.id}`);
+  };
+
   const renderItem = (item: any) => (
-    <div key={item.id} className="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-800/50 transition-colors group">
-      <div 
+    <div
+      key={item.id}
+      onClick={() => handleOpenItem(item)}
+      className="flex items-center gap-3 p-2 rounded-xl hover:bg-zinc-800/50 transition-colors group cursor-pointer"
+    >
+      <div
         className="w-12 h-16 bg-zinc-800 rounded-md shrink-0 overflow-hidden relative cursor-pointer hover:ring-2 hover:ring-white/50 transition-all"
-        onClick={() => {
+        onClick={(e) => {
+          e.stopPropagation();
           if (item.poster_path) {
             setPreviewImage({ url: item.poster_path, alt: item.title || item.name });
           }
@@ -151,20 +194,24 @@ export function SearchAndAddModal({ isOpen, onClose, listId }: SearchAndAddModal
           </div>
         )}
       </div>
-      
+
       <div className="flex-1 min-w-0">
-        <h4 className="text-white font-medium truncate">{item.title || item.name}</h4>
+        <h4 className="text-white font-medium truncate group-hover:text-[#2dd4bf] transition-colors">{item.title || item.name}</h4>
         <p className="text-zinc-400 text-xs truncate">
           {item.media_type === 'tv' ? 'TV Show' : 'Movie'} • {(item.release_date || item.first_air_date || '').split('-')[0]}
         </p>
       </div>
 
       <button
-        onClick={() => handleToggle(item)}
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          handleToggle(item);
+        }}
         disabled={processingId === item.id.toString()}
-        className={`shrink-0 p-2 rounded-full transition-colors flex items-center justify-center
-          ${isAdded(item.id.toString()) 
-            ? 'bg-blue-600 hover:bg-red-500 text-white' 
+        className={`shrink-0 p-2 rounded-full transition-colors flex items-center justify-center cursor-pointer
+          ${isAdded(item.id.toString())
+            ? 'bg-blue-600 hover:bg-red-500 text-white'
             : 'bg-white/10 hover:bg-white hover:text-black text-white'}`}
         title={isAdded(item.id.toString()) ? "Remove from list" : "Add to list"}
       >
@@ -318,14 +365,17 @@ export function SearchAndAddModal({ isOpen, onClose, listId }: SearchAndAddModal
 
       {/* Full-screen Image Preview Overlay */}
       {previewImage && (
-        <div 
+        <div
           className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md animate-in fade-in zoom-in-95 duration-200 cursor-pointer"
-          onClick={() => setPreviewImage(null)}
+          onClick={(e) => {
+            e.stopPropagation();
+            setPreviewImage(null);
+          }}
           title="Click anywhere to close"
         >
-          <img 
-            src={`https://image.tmdb.org/t/p/w500${previewImage.url}`} 
-            alt={previewImage.alt} 
+          <img
+            src={`https://image.tmdb.org/t/p/w500${previewImage.url}`}
+            alt={previewImage.alt}
             className="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl"
           />
         </div>

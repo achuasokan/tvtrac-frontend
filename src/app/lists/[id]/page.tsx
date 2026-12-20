@@ -198,7 +198,18 @@ export default function ListDetailsPage() {
     if (!isCurated || !curatedDef || !lists) return false;
     return lists.some(l => l.name.trim() === curatedDef.name.trim() && l.description?.includes("[tvtrac curated copy]"));
   }, [isCurated, curatedDef, lists]);
-  const [isSearchModalOpen, setIsSearchModalOpen] = useState(false);
+  const isSearchModalOpen = !isCurated && searchParams?.get("add") === "1";
+  const setIsSearchModalOpen = (open: boolean) => {
+    const params = new URLSearchParams(searchParams?.toString() || "");
+    if (open) {
+      params.set("add", "1");
+    } else {
+      params.delete("add");
+      params.delete("q");
+    }
+    const qs = params.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
   const [itemsDetails, setItemsDetails] = useState<Record<string, any>>(() => {
     return Object.fromEntries(userItemsDetailsCache);
   });
