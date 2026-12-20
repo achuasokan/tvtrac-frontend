@@ -80,6 +80,7 @@ const STEP_DELAYS_MS = [75, 90, 115, 150, 200, 270];
 export function RandomPickButton({ ids, mediaType }: RandomPickButtonProps) {
   const router = useRouter();
   const pool = ids.map(String);
+  const poolKey = `${mediaType}:${pool.join(",")}`;
 
   const [isOpen, setIsOpen] = useState(false);
   const [phase, setPhase] = useState<"fetching" | "shuffling" | "revealed" | "error">("fetching");
@@ -89,6 +90,14 @@ export function RandomPickButton({ ids, mediaType }: RandomPickButtonProps) {
   const [lastPickedId, setLastPickedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [diceRollCount, setDiceRollCount] = useState(0);
+
+  // Reset stale posters whenever the active pool changes (e.g., user changed filters or tab)
+  useEffect(() => {
+    setDisplayCard(null);
+    setReelCards([]);
+    setLastPickedId(null);
+    setError(null);
+  }, [poolKey]);
 
   const cancelRef = useRef(false);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
