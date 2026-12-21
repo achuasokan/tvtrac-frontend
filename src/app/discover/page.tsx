@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { AppDispatch, RootState } from "@/store";
@@ -56,18 +56,24 @@ function getPersonRoleLabel(person: TmdbItem): string | null {
   return dept;
 }
 
+const carouselScrollCache = new Map<string, number>();
+
 function Carousel({
   title,
   children,
   trackClassName,
   headerClassName = "mb-4",
+  storageKey,
 }: {
   title: React.ReactNode;
   children: React.ReactNode;
   trackClassName?: string;
   headerClassName?: string;
+  storageKey?: string;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const lastScrollLeftRef = useRef(0);
+  const hasRestoredRef = useRef(false);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -81,9 +87,38 @@ function Carousel({
   const updateScrollBounds = () => {
     const el = scrollRef.current;
     if (!el) return;
+    lastScrollLeftRef.current = el.scrollLeft;
     setCanScrollLeft(el.scrollLeft > 4);
     setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
   };
+
+  // Restore saved horizontal scrollLeft before paint once children have layout width
+  useLayoutEffect(() => {
+    if (!storageKey || hasRestoredRef.current) return;
+    const el = scrollRef.current;
+    if (!el) return;
+
+    const saved = carouselScrollCache.get(storageKey);
+    if (!saved || saved <= 0) {
+      hasRestoredRef.current = true;
+      return;
+    }
+
+    if (el.scrollWidth > el.clientWidth) {
+      el.scrollLeft = saved;
+      lastScrollLeftRef.current = saved;
+      hasRestoredRef.current = true;
+      updateScrollBounds();
+    }
+  }, [children, storageKey]);
+
+  // Save horizontal scrollLeft to in-memory Map on unmount
+  useEffect(() => {
+    if (!storageKey) return;
+    return () => {
+      carouselScrollCache.set(storageKey, lastScrollLeftRef.current);
+    };
+  }, [storageKey]);
 
   useEffect(() => {
     updateScrollBounds();
@@ -1209,6 +1244,7 @@ export default function DiscoverPage() {
                     {/* People Section (Actors & Directors) */}
                     {peopleResults.length > 0 && (
                       <Carousel
+                        storageKey="discover-search-people"
                         title={
                           <h3 className="text-base sm:text-lg font-bold text-zinc-200 flex items-center gap-2">
                             <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 sm:h-5 sm:w-5 text-[#2dd4bf]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -1331,6 +1367,7 @@ export default function DiscoverPage() {
                 {/* Because You Watched Section */}
                 {activeSeed && (isBecauseYouWatchedLoading || becauseYouWatchedItems.length > 0) && (
                   <Carousel
+                    storageKey="discover-because-watched"
                     title={
                       <h3 className="relative z-30 text-[15px] sm:text-xl font-semibold tracking-[-0.02em] text-white flex items-center gap-1.5 min-w-0 flex-nowrap">
                         <span className="shrink-0">Because you watched</span>
@@ -1412,6 +1449,7 @@ export default function DiscoverPage() {
                 {/* Upcoming Section */}
                 {(isUpcomingLoading || upcomingItems.length > 0) && (
                   <Carousel
+                    storageKey="discover-upcoming"
                     title={
                       <button
                         type="button"
@@ -1516,6 +1554,7 @@ export default function DiscoverPage() {
 
                 {/* Genres */}
                 <Carousel
+                  storageKey="discover-genres"
                   title={
                     <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
                       Explore by Genre
@@ -1547,6 +1586,7 @@ export default function DiscoverPage() {
 
                 {/* Explore by Theme */}
                 <Carousel
+                  storageKey="discover-themes"
                   title={
                     <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
                       Explore by Theme
@@ -1578,6 +1618,7 @@ export default function DiscoverPage() {
 
                 {/* Franchises / Universes */}
                 <Carousel
+                  storageKey="discover-franchises"
                   title={
                     <button
                       type="button"
@@ -1618,6 +1659,7 @@ export default function DiscoverPage() {
                 </Carousel>
 
                 <Carousel
+                  storageKey="discover-studios"
                   title={
                     <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white mb-2">
                       Top Studios
@@ -1674,6 +1716,7 @@ export default function DiscoverPage() {
                 {/* Trending Actors & Directors */}
                 {(isTrendingPeopleLoading || trendingPeople.length > 0) && (
                   <Carousel
+                    storageKey="discover-trending-people"
                     title={
                       <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white">
                         Trending Actors &amp; Directors

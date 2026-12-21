@@ -1,14 +1,17 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "@/store";
 import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Search, X } from "lucide-react";
 import { tmdbService } from "@/services/tmdb.service";
+import { InfiniteScroll } from "@/components/ui/InfiniteScroll";
 import { FRANCHISES, FranchiseDef } from "@/features/discover/data/franchises";
+
+const BATCH_SIZE = 24;
 
 interface FranchiseMeta {
   poster: string | null;
@@ -89,26 +92,64 @@ export default function FranchisesDirectoryPage() {
   const router = useRouter();
   const { user, isLoading: isAuthLoading } = useSelector((state: RootState) => state.auth);
   const [search, setSearch] = useState("");
+  const [visibleLimit, setVisibleLimit] = useState(BATCH_SIZE);
+  const hasInitializedUrlRef = useRef(false);
 
-  const { data: franchiseMeta = {} } = useQuery({
-    queryKey: ["franchises-meta-v4"],
-    queryFn: async () => {
-      const map: Record<string, FranchiseMeta> = {};
-      await Promise.all(
-        FRANCHISES.map(async (f) => {
-          map[f.name] = await fetchFranchiseMeta(f);
-        })
-      );
-      return map;
-    },
-    staleTime: 1000 * 60 * 60 * 24,
-  });
+  // Restore search & loaded batch limit from URL before paint on mount / back navigation
+  useLayoutEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get("q") || "";
+    const limitParam = parseInt(params.get("limit") || "", 10);
+    if (q) setSearch(q);
+    if (!Number.isNaN(limitParam) && limitParam >= BATCH_SIZE) {
+      setVisibleLimit(limitParam);
+    }
+    hasInitializedUrlRef.current = true;
+  }, []);
+
+  // Sync search & loaded batch limit to URL without triggering Next.js router navigation
+  useEffect(() => {
+    if (!hasInitializedUrlRef.current || typeof window === "undefined") return;
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("q", search.trim());
+    if (visibleLimit > BATCH_SIZE) params.set("limit", String(visibleLimit));
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    if (window.location.search !== qs) {
+      window.history.replaceState(null, "", `${window.location.pathname}${qs}`);
+    }
+  }, [search, visibleLimit]);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    setVisibleLimit(BATCH_SIZE);
+  };
 
   const filteredFranchises = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return FRANCHISES;
     return FRANCHISES.filter((f) => f.name.toLowerCase().includes(q));
   }, [search]);
+
+  const visibleFranchises = useMemo(
+    () => filteredFranchises.slice(0, visibleLimit),
+    [filteredFranchises, visibleLimit]
+  );
+
+  const hasMore = visibleLimit < filteredFranchises.length;
+
+  // Fetch posters & counts only for currently visible franchises (cached per franchise)
+  const metaQueries = useQueries({
+    queries: visibleFranchises.map((f) => ({
+      queryKey: ["franchise-meta-v4", f.type, f.id, f.name],
+      queryFn: () => fetchFranchiseMeta(f),
+      staleTime: 1000 * 60 * 60 * 24,
+    })),
+  });
+
+  const handleLoadMore = () => {
+    setVisibleLimit((prev) => Math.min(prev + BATCH_SIZE, filteredFranchises.length));
+  };
 
   if (isAuthLoading || !user) {
     return (
@@ -152,14 +193,14 @@ export default function FranchisesDirectoryPage() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => handleSearchChange(e.target.value)}
               placeholder="Search franchises..."
               className="w-full h-9 pl-8 pr-8 rounded-xl bg-zinc-900/80 border border-zinc-800/80 focus:border-[#2dd4bf]/60 text-xs text-white placeholder-zinc-500 focus:outline-none transition-colors"
             />
             {search && (
               <button
                 type="button"
-                onClick={() => setSearch("")}
+                onClick={() => handleSearchChange("")}
                 aria-label="Clear search"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-white cursor-pointer"
               >
@@ -170,7 +211,7 @@ export default function FranchisesDirectoryPage() {
         </div>
       </div>
 
-      {/* 2:3 Vertical Collection Poster Grid */}
+      {/* 2:3 Vertical Collection Poster Grid with Auto-Load InfiniteScroll */}
       <div className="w-full max-w-5xl mx-auto px-4 mt-6">
         {filteredFranchises.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
@@ -178,57 +219,63 @@ export default function FranchisesDirectoryPage() {
             <p className="text-sm text-zinc-500">Try searching for another universe or collection.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
-            {filteredFranchises.map((franchise, idx) => {
-              const meta = franchiseMeta[franchise.name];
+          <InfiniteScroll
+            hasMore={hasMore}
+            isLoading={false}
+            onLoadMore={handleLoadMore}
+          >
+            <div className="grid grid-cols-3 md:grid-cols-6 gap-3 sm:gap-4 lg:gap-6">
+              {visibleFranchises.map((franchise, idx) => {
+                const meta = metaQueries[idx]?.data;
 
-              return (
-                <motion.button
-                  key={franchise.name}
-                  type="button"
-                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{
-                    duration: 0.32,
-                    delay: Math.min((idx % 12) * 0.03, 0.32),
-                    ease: [0.21, 0.47, 0.32, 0.98],
-                  }}
-                  onClick={() =>
-                    router.push(
-                      `/discover/franchise/${franchise.type}/${franchise.id}/${encodeURIComponent(
-                        franchise.name
-                      )}`
-                    )
-                  }
-                  className="group cursor-pointer flex flex-col gap-2 text-left"
-                >
-                  {/* 2:3 Vertical Poster Frame */}
-                  <div className="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800/60 shadow-lg group-hover:scale-105 group-hover:border-white/25 group-hover:shadow-2xl transition-all duration-300">
-                    {meta?.poster ? (
-                      <img
-                        src={meta.poster}
-                        alt={franchise.name}
-                        className="w-full h-full object-cover animate-in fade-in duration-300"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-zinc-800/60 to-zinc-950 animate-pulse" />
-                    )}
-                  </div>
+                return (
+                  <motion.button
+                    key={franchise.name}
+                    type="button"
+                    initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{
+                      duration: 0.32,
+                      delay: Math.min((idx % 12) * 0.03, 0.32),
+                      ease: [0.21, 0.47, 0.32, 0.98],
+                    }}
+                    onClick={() =>
+                      router.push(
+                        `/discover/franchise/${franchise.type}/${franchise.id}/${encodeURIComponent(
+                          franchise.name
+                        )}`
+                      )
+                    }
+                    className="group cursor-pointer flex flex-col gap-2 text-left"
+                  >
+                    {/* 2:3 Vertical Poster Frame */}
+                    <div className="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800/60 shadow-lg group-hover:scale-105 group-hover:border-white/25 group-hover:shadow-2xl transition-all duration-300">
+                      {meta?.poster ? (
+                        <img
+                          src={meta.poster}
+                          alt={franchise.name}
+                          className="w-full h-full object-cover animate-in fade-in duration-300"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full bg-gradient-to-br from-zinc-800/60 to-zinc-950 animate-pulse" />
+                      )}
+                    </div>
 
-                  {/* Name & Movie Count Below */}
-                  <div className="min-w-0 w-full">
-                    <h3 className="text-xs sm:text-sm font-bold text-zinc-200 truncate group-hover:text-white transition-colors">
-                      {franchise.name}
-                    </h3>
-                    <span className="text-[10px] sm:text-[11px] text-zinc-500 font-medium block mt-0.5">
-                      {meta?.countLabel || "Collection"}
-                    </span>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </div>
+                    {/* Name & Movie Count Below */}
+                    <div className="min-w-0 w-full">
+                      <h3 className="text-xs sm:text-sm font-bold text-zinc-200 truncate group-hover:text-white transition-colors">
+                        {franchise.name}
+                      </h3>
+                      <span className="text-[10px] sm:text-[11px] text-zinc-500 font-medium block mt-0.5">
+                        {meta?.countLabel || "Collection"}
+                      </span>
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </InfiniteScroll>
         )}
       </div>
     </main>
