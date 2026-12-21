@@ -9,6 +9,7 @@ import { useToggleWatchlist } from "@/hooks/useToggleWatchlist";
 import { setUser } from "@/store/slices/authSlice";
 import { tmdbService } from "@/services/tmdb.service";
 import { profileService } from "@/features/profile/api/profile.service";
+import { FRANCHISES } from "@/features/discover/data/franchises";
 import { api } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -664,19 +665,7 @@ export default function DiscoverPage() {
     { name: "Cyberpunk", id: "12190" },
   ];
 
-  const franchises = [
-    { name: "MCU", id: 420, type: "company" },
-    { name: "DCU", id: 229266, type: "keyword" },
-    { name: "Star Wars", id: 1, type: "company" },
-    { name: "Harry Potter", id: "1241,435259", type: "collection" },
-    { name: "The Lord of the Rings", id: "119,121938", type: "collection" },
-    { name: "James Bond", id: 645, type: "collection" },
-    { name: "The Conjuring Universe", id: "313086,402074,968052", type: "collection" },
-    { name: "Fast & Furious Saga", id: "9485", type: "collection" },
-    { name: "Transformers Saga", id: "8650,movie:424783,movie:667538,movie:698687", type: "collection" },
-    { name: "Saw Franchise", id: "656", type: "collection" },
-    { name: "X-Men Universe", id: "748,453993,448150,movie:340102", type: "collection" }
-  ];
+  const franchises = FRANCHISES.slice(0, 11);
   const allCategories = [...genreNames, ...franchises.map(f => f.name)];
 
   const topStudios = [
@@ -1590,9 +1579,19 @@ export default function DiscoverPage() {
                 {/* Franchises / Universes */}
                 <Carousel
                   title={
-                    <h3 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white mb-2">
-                      Explore by Universe & Franchise
-                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/discover/franchises')}
+                      className="group/heading inline-flex items-center py-1.5 -my-1.5 pr-3 text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white active:opacity-80 transition-opacity cursor-pointer"
+                    >
+                      <span>Explore by Universe &amp; Franchise</span>
+                      <span className="hidden sm:inline-block max-w-0 opacity-0 group-hover/heading:max-w-[70px] group-hover/heading:opacity-100 group-hover/heading:pl-2.5 overflow-hidden whitespace-nowrap text-xs font-semibold tracking-normal text-[#2dd4bf] transition-all duration-300 ease-out">
+                        See all
+                      </span>
+                      <svg xmlns="http://www.w3.org/2000/svg" className="ml-1.5 h-4 w-4 sm:h-[18px] sm:w-[18px] text-zinc-400 group-hover/heading:text-[#2dd4bf] group-active/heading:text-[#2dd4bf] group-hover/heading:translate-x-0.5 group-active/heading:translate-x-0.5 transition-all duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                      </svg>
+                    </button>
                   }
                 >
                   <div className="contents [&:has(button:hover)_button:not(:hover)]:opacity-40 transition-all">
