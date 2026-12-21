@@ -254,6 +254,48 @@ export default function DiscoverPage() {
     staleTime: 1000 * 60 * 60 * 6, // 6 hours
   });
 
+  const { data: upcomingItems = [], isLoading: isUpcomingLoading } = useQuery({
+    queryKey: ['discover-upcoming'],
+    queryFn: async () => {
+      const now = new Date();
+      const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+      const sixMonthsLater = new Date(now.getTime() + 180 * 24 * 60 * 60 * 1000);
+      const minDate = tomorrow.toISOString().split('T')[0];
+      const maxDate = sixMonthsLater.toISOString().split('T')[0];
+
+      const [moviesData, tvData] = await Promise.all([
+        tmdbService.discoverAdvanced({
+          type: 'movie',
+          'primary_release_date.gte': minDate,
+          'primary_release_date.lte': maxDate,
+          sort_by: 'popularity.desc',
+          include_adult: 'false',
+          page: '1',
+        }).catch(() => ({ results: [] })),
+        tmdbService.discoverAdvanced({
+          type: 'tv',
+          'first_air_date.gte': minDate,
+          'first_air_date.lte': maxDate,
+          sort_by: 'popularity.desc',
+          include_adult: 'false',
+          page: '1',
+        }).catch(() => ({ results: [] })),
+      ]);
+
+      const movies = (moviesData?.results || [])
+        .filter((i: any) => i.poster_path)
+        .map((i: any) => ({ ...i, media_type: 'movie' as const }));
+      const shows = (tvData?.results || [])
+        .filter((i: any) => i.poster_path)
+        .map((i: any) => ({ ...i, media_type: 'tv' as const }));
+
+      return [...movies, ...shows]
+        .sort((a: any, b: any) => (b.popularity || 0) - (a.popularity || 0))
+        .slice(0, 14);
+    },
+    staleTime: 1000 * 60 * 60 * 6, // 6 hours
+  });
+
   const [selectedSeedKey, setSelectedSeedKey] = useState<string | null>(null);
   const [isWatchedModalOpen, setIsWatchedModalOpen] = useState(false);
 
@@ -1375,6 +1417,111 @@ export default function DiscoverPage() {
                           {renderItemCard(item, idx)}
                         </div>
                       ))}
+                  </Carousel>
+                )}
+
+                {/* Upcoming Section */}
+                {(isUpcomingLoading || upcomingItems.length > 0) && (
+                  <Carousel
+                    title={
+                      <button
+                        type="button"
+                        onClick={() => router.push('/discover/upcoming')}
+                        className="group/heading inline-flex items-center py-1.5 -my-1.5 pr-3 text-lg sm:text-xl font-semibold tracking-[-0.02em] text-white active:opacity-80 transition-opacity cursor-pointer"
+                      >
+                        <span>Upcoming</span>
+                        <span className="hidden sm:inline-block max-w-0 opacity-0 group-hover/heading:max-w-[70px] group-hover/heading:opacity-100 group-hover/heading:pl-2.5 overflow-hidden whitespace-nowrap text-xs font-semibold tracking-normal text-[#2dd4bf] transition-all duration-300 ease-out">
+                          See all
+                        </span>
+                        <svg xmlns="http://www.w3.org/2000/svg" className="ml-1.5 h-4 w-4 sm:h-[18px] sm:w-[18px] text-zinc-400 group-hover/heading:text-[#2dd4bf] group-active/heading:text-[#2dd4bf] group-hover/heading:translate-x-0.5 group-active/heading:translate-x-0.5 transition-all duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+                        </svg>
+                      </button>
+                    }
+                  >
+                    {isUpcomingLoading
+                      ? [...Array(6)].map((_, i) => (
+                        <div key={`upcoming-skel-${i}`} className="w-[31%] sm:w-[155px] shrink-0 snap-start animate-pulse">
+                          <div className="aspect-[2/3] w-full rounded-xl bg-zinc-800" />
+                          <div className="h-3.5 bg-zinc-800 rounded w-3/4 mt-2" />
+                          <div className="h-2.5 bg-zinc-800/70 rounded w-1/3 mt-1.5" />
+                        </div>
+                      ))
+                      : upcomingItems.map((item: any, idx: number) => {
+                        const rawDate = item.release_date || item.first_air_date;
+                        const parsedDate = rawDate ? new Date(rawDate + "T00:00:00") : null;
+                        const currentYear = new Date().getFullYear();
+                        const formattedBadge = parsedDate
+                          ? `${parsedDate.toLocaleDateString("en-US", {
+                              month: "short",
+                              day: "numeric",
+                            })}${parsedDate.getFullYear() > currentYear ? ` '${String(parsedDate.getFullYear()).slice(-2)}` : ""}`
+                          : "";
+                        const isShow = item.media_type === "tv";
+                        const watchlist = isShow ? user?.watchlistShows || [] : user?.watchlistMovies || [];
+                        const isAdded = watchlist.includes(item.id.toString());
+                        const isToggling = togglingId === item.id;
+
+                        return (
+                          <div
+                            key={`upcoming-${item.media_type}-${item.id}`}
+                            className="w-[31%] sm:w-[155px] shrink-0 snap-start group cursor-pointer flex flex-col gap-2"
+                            onClick={() => router.push(`/title/${item.media_type}/${item.id}`)}
+                          >
+                            <div className="relative aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800/50 shadow-lg group-hover:scale-105 group-hover:shadow-2xl transition-all duration-300">
+                              <img
+                                src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
+                                alt={item.title || item.name}
+                                className="w-full h-full object-cover animate-in fade-in duration-300"
+                                loading="lazy"
+                              />
+
+                              {formattedBadge && (
+                                <div className="absolute top-2 left-2 bg-black/75 backdrop-blur-md px-1.5 py-0.5 rounded border border-[#2dd4bf]/30 z-10">
+                                  <span className="text-[10px] font-bold text-[#2dd4bf] tracking-wide">
+                                    {formattedBadge}
+                                  </span>
+                                </div>
+                              )}
+
+                              <div className="absolute inset-0 bg-black/60 opacity-0 md:group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
+
+                              <button
+                                type="button"
+                                disabled={isToggling}
+                                onClick={(e) => handleToggleWatchlist(e, item)}
+                                className={`absolute top-2 right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-all duration-300 z-20 shadow-lg md:opacity-0 md:scale-75 md:group-hover:opacity-100 md:group-hover:scale-100 ${
+                                  isAdded
+                                    ? "bg-green-500 hover:bg-green-600 text-white"
+                                    : "bg-white/90 hover:bg-white text-black"
+                                }`}
+                                title={isAdded ? "Remove from Watchlist" : "Add to Watchlist"}
+                              >
+                                {isToggling ? (
+                                  <div className="w-3 h-3 sm:w-4 sm:h-4 border-2 border-current/40 border-t-current rounded-full animate-spin" />
+                                ) : isAdded ? (
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                  </svg>
+                                ) : (
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fillRule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clipRule="evenodd" />
+                                  </svg>
+                                )}
+                              </button>
+                            </div>
+
+                            <div>
+                              <h3 className="text-xs sm:text-sm font-bold text-zinc-200 truncate group-hover:text-white transition-colors">
+                                {item.title || item.name}
+                              </h3>
+                              <span className="text-[10px] text-zinc-500 font-medium block mt-0.5">
+                                {item.media_type === "tv" ? "Series" : "Movie"}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
                   </Carousel>
                 )}
 
