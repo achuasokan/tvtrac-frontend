@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Calendar, Star } from "lucide-react";
-import { FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
+import { FocusRequest, FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
 import { WatchedBadgeButton } from "./WatchedBadgeButton";
 
 interface FranchiseCardsGridProps {
@@ -15,6 +16,9 @@ interface FranchiseCardsGridProps {
   hasNextPage?: boolean;
   loadingMore: boolean;
   onFetchNextPage: () => void;
+  sagaIndexMap?: Map<string, number>;
+  focusRequest?: FocusRequest | null;
+  highlightedKey?: string | null;
 }
 
 export function FranchiseCardsGrid({
@@ -27,19 +31,44 @@ export function FranchiseCardsGrid({
   hasNextPage,
   loadingMore,
   onFetchNextPage,
+  sagaIndexMap,
+  focusRequest,
+  highlightedKey,
 }: FranchiseCardsGridProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const timer = window.setTimeout(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(
+        `[data-timeline-key="${CSS.escape(focusRequest.key)}"]`
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [focusRequest]);
+
   return (
-    <div>
+    <div ref={containerRef}>
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 md:gap-6">
         {results.map((item, index) => {
           const key = itemKey(item);
           const isWatched = !!watchedMap[key];
           const isToggling = togglingIds.has(key);
+          const isHighlighted = highlightedKey === key;
+          const displayNumber = sagaIndexMap?.get(key) ?? index + 1;
           const year = (item.release_date || item.first_air_date || "").slice(0, 4);
           const title = item.title || item.name || "Untitled";
 
           return (
-            <Link href={`/title/${item.media_type}/${item.id}`} key={key} className="group relative flex flex-col gap-2">
+            <Link
+              href={`/title/${item.media_type}/${item.id}`}
+              key={key}
+              data-timeline-key={key}
+              className="group relative flex flex-col gap-2"
+            >
               <div
                 className="absolute -top-2 -left-2 w-5 h-5 rounded-full bg-black border-[1.5px] flex items-center justify-center font-black text-[10px] z-10 shadow-lg transition-colors duration-500"
                 style={{
@@ -48,20 +77,29 @@ export function FranchiseCardsGrid({
                   boxShadow: `0 0 10px ${withAlpha(accentColor, isWatched ? 0.55 : 0.25)}`,
                 }}
               >
-                {index + 1}
+                {displayNumber}
               </div>
 
               <div
                 className={`relative aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 border transition-all shadow-lg group-hover:shadow-xl ${
-                  isWatched ? "" : "border-white/5 group-hover:border-white/20"
+                  isHighlighted
+                    ? "scale-[1.03]"
+                    : isWatched
+                      ? ""
+                      : "border-white/5 group-hover:border-white/20"
                 }`}
                 style={
-                  isWatched
+                  isHighlighted
                     ? {
-                        borderColor: withAlpha(accentColor, 0.55),
-                        boxShadow: `0 0 24px ${withAlpha(accentColor, 0.22)}`,
+                        borderColor: accentColor,
+                        boxShadow: `0 0 32px ${withAlpha(accentColor, 0.65)}`,
                       }
-                    : undefined
+                    : isWatched
+                      ? {
+                          borderColor: withAlpha(accentColor, 0.55),
+                          boxShadow: `0 0 24px ${withAlpha(accentColor, 0.22)}`,
+                        }
+                      : undefined
                 }
               >
                 {item.poster_path ? (

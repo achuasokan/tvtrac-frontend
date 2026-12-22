@@ -1,8 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
+import { FocusRequest, FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
 import { WatchedBadgeButton } from "./WatchedBadgeButton";
 
 function MobileProjectorBeamTrack({ accentColor }: { accentColor: string }) {
@@ -170,6 +171,8 @@ interface MobileProjectorTimelineProps {
   hasNextPage?: boolean;
   loadingMore: boolean;
   onFetchNextPage: () => void;
+  focusRequest?: FocusRequest | null;
+  highlightedKey?: string | null;
 }
 
 export function MobileProjectorTimeline({
@@ -182,11 +185,27 @@ export function MobileProjectorTimeline({
   hasNextPage,
   loadingMore,
   onFetchNextPage,
+  focusRequest,
+  highlightedKey,
 }: MobileProjectorTimelineProps) {
   const router = useRouter();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const timer = window.setTimeout(() => {
+      const container = containerRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(
+        `[data-timeline-key="${CSS.escape(focusRequest.key)}"]`
+      );
+      target?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
+    return () => window.clearTimeout(timer);
+  }, [focusRequest]);
 
   return (
-    <div className="block md:hidden relative pt-2 pb-4">
+    <div ref={containerRef} className="block md:hidden relative pt-2 pb-4">
       <MobileProjectorStartLens accentColor={accentColor} />
 
       <div className="relative space-y-5">
@@ -199,11 +218,13 @@ export function MobileProjectorTimeline({
           const key = itemKey(item);
           const isWatched = !!watchedMap[key];
           const isToggling = togglingIds.has(key);
+          const isHighlighted = highlightedKey === key;
           const title = item.title || item.name || "Untitled";
 
           return (
             <motion.div
               key={`mobile-${key}`}
+              data-timeline-key={key}
               className={`group relative flex items-center ${isLeft ? "justify-start" : "justify-end"}`}
               initial={{ opacity: 0, x: isLeft ? -18 : 18 }}
               whileInView={{ opacity: 1, x: 0 }}
@@ -287,15 +308,24 @@ export function MobileProjectorTimeline({
                 <div
                   onClick={() => router.push(`/title/${item.media_type}/${item.id}`)}
                   className={`group relative w-full max-w-[136px] overflow-hidden rounded-xl border cursor-pointer transition-all active:scale-[0.97] ${
-                    isWatched ? "bg-zinc-900" : "border-white/10 bg-zinc-900/90"
+                    isHighlighted
+                      ? "bg-zinc-900 scale-[1.03]"
+                      : isWatched
+                        ? "bg-zinc-900"
+                        : "border-white/10 bg-zinc-900/90"
                   }`}
                   style={
-                    isWatched
+                    isHighlighted
                       ? {
-                          borderColor: withAlpha(accentColor, 0.6),
-                          boxShadow: `0 0 30px ${withAlpha(accentColor, 0.28)}`,
+                          borderColor: accentColor,
+                          boxShadow: `0 0 34px ${withAlpha(accentColor, 0.65)}`,
                         }
-                      : undefined
+                      : isWatched
+                        ? {
+                            borderColor: withAlpha(accentColor, 0.6),
+                            boxShadow: `0 0 30px ${withAlpha(accentColor, 0.28)}`,
+                          }
+                        : undefined
                   }
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-800">

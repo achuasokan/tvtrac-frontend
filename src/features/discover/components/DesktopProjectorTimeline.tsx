@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
+import { FocusRequest, FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
 import { WatchedBadgeButton } from "./WatchedBadgeButton";
 
 const timelineScrollCache = new Map<string, number>();
@@ -221,6 +221,8 @@ interface DesktopProjectorTimelineProps {
   isFetching: boolean;
   loadingMore: boolean;
   onFetchNextPage: () => void;
+  focusRequest?: FocusRequest | null;
+  highlightedKey?: string | null;
 }
 
 export function DesktopProjectorTimeline({
@@ -235,6 +237,8 @@ export function DesktopProjectorTimeline({
   isFetching,
   loadingMore,
   onFetchNextPage,
+  focusRequest,
+  highlightedKey,
 }: DesktopProjectorTimelineProps) {
   const router = useRouter();
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -297,6 +301,35 @@ export function DesktopProjectorTimeline({
     };
   }, [hasNextPage, isFetching, onFetchNextPage, scrollCacheKey]);
 
+  // Smooth horizontal jump to Next Up item
+  useEffect(() => {
+    if (!focusRequest) return;
+    const timer = window.setTimeout(() => {
+      const container = scrollContainerRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(
+        `[data-timeline-key="${CSS.escape(focusRequest.key)}"]`
+      );
+      if (!target) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const targetCenterLeft =
+        container.scrollLeft +
+        (targetRect.left - containerRect.left) +
+        targetRect.width / 2 -
+        containerRect.width / 2;
+
+      container.scrollTo({
+        left: Math.max(0, targetCenterLeft),
+        behavior: "smooth",
+      });
+      container.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 50);
+
+    return () => window.clearTimeout(timer);
+  }, [focusRequest]);
+
   const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.button !== 0 || !scrollContainerRef.current) return;
     dragStateRef.current = {
@@ -347,7 +380,7 @@ export function DesktopProjectorTimeline({
         onClickCapture={handleClickCapture}
         onDragStart={(e) => e.preventDefault()}
         className={`flex h-full w-full items-center overflow-x-auto overflow-y-hidden [&::-webkit-scrollbar]:hidden touch-pan-x ${
-          isDragging ? "snap-none cursor-grabbing select-none" : "snap-x snap-mandatory cursor-grab"
+          isDragging ? "snap-none cursor-grabbing select-none" : "snap-x snap-proximity cursor-grab"
         }`}
         style={{ scrollBehavior: "auto" }}
       >
@@ -362,10 +395,12 @@ export function DesktopProjectorTimeline({
             const key = itemKey(item);
             const isWatched = !!watchedMap[key];
             const isToggling = togglingIds.has(key);
+            const isHighlighted = highlightedKey === key;
 
             return (
               <motion.div
                 key={key}
+                data-timeline-key={key}
                 className="group relative flex h-full flex-none snap-center items-center justify-center w-[164px] lg:w-[184px]"
                 initial={{ opacity: 0, y: isTop ? -16 : 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
@@ -392,11 +427,13 @@ export function DesktopProjectorTimeline({
                         boxShadow: `0 0 8px ${withAlpha(accentColor, 0.85)}`,
                       }}
                     />
-                    <motion.div
-                      className="absolute inset-0 bg-gradient-to-r from-transparent via-white/90 to-transparent"
-                      animate={{ x: ["-100%", "200%"] }}
-                      transition={{ duration: 2.2, repeat: Infinity, ease: "linear", delay: index * 0.12 }}
-                    />
+                    <div className="absolute inset-0 overflow-hidden rounded-full">
+                      <motion.div
+                        className="absolute inset-0 bg-gradient-to-r from-transparent via-white/90 to-transparent"
+                        animate={{ x: ["-100%", "200%"] }}
+                        transition={{ duration: 2.2, repeat: Infinity, ease: "linear", delay: index * 0.12 }}
+                      />
+                    </div>
                   </motion.div>
                 )}
 
@@ -432,16 +469,26 @@ export function DesktopProjectorTimeline({
                 <div
                   onClick={() => router.push(`/title/${item.media_type}/${item.id}`)}
                   className={`group/card absolute left-1/2 -translate-x-1/2 cursor-pointer overflow-hidden rounded-xl border bg-zinc-900 transition-all duration-300 hover:scale-105 w-[114px] lg:w-[126px] ${
-                    isWatched ? "opacity-95" : "border-white/5 hover:border-white/25"
+                    isHighlighted
+                      ? "scale-105 ring-2"
+                      : isWatched
+                        ? "opacity-95"
+                        : "border-white/5 hover:border-white/25"
                   }`}
                   style={{
                     ...(isTop ? { bottom: "calc(50% + 34px)" } : { top: "calc(50% + 34px)" }),
-                    ...(isWatched
+                    ...(isHighlighted
                       ? {
-                          borderColor: withAlpha(accentColor, 0.6),
-                          boxShadow: `0 0 35px ${withAlpha(accentColor, 0.3)}`,
+                          borderColor: accentColor,
+                          boxShadow: `0 0 36px ${withAlpha(accentColor, 0.65)}`,
+                          outlineColor: accentColor,
                         }
-                      : {}),
+                      : isWatched
+                        ? {
+                            borderColor: withAlpha(accentColor, 0.6),
+                            boxShadow: `0 0 35px ${withAlpha(accentColor, 0.3)}`,
+                          }
+                        : {}),
                   }}
                 >
                   <div className="relative w-full overflow-hidden" style={{ aspectRatio: "2/3" }}>

@@ -18,6 +18,14 @@ export interface CollectionMeta {
 }
 
 export type FranchiseViewMode = "timeline" | "cards";
+export type FranchiseStatusFilter = "all" | "unwatched" | "watched";
+export type FranchiseMediaFilter = "all" | "movie" | "tv";
+export type FranchiseSortOrder = "oldest" | "newest";
+
+export interface FocusRequest {
+  key: string;
+  nonce: number;
+}
 
 export const itemKey = (item: FranchiseTimelineItem) =>
   `${item.media_type}-${item.id}-${item.first_air_date || item.release_date || ""}`;

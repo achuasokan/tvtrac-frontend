@@ -305,6 +305,15 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
     [results, watchedMap]
   );
 
+  const hasMovies = useMemo(
+    () => results.some((r) => r.media_type === "movie"),
+    [results]
+  );
+  const hasSeries = useMemo(
+    () => results.some((r) => r.media_type === "tv"),
+    [results]
+  );
+
   const allMoviesOnly = results.length > 0 && results.every((r) => r.media_type === "movie");
   const countNoun = allMoviesOnly ? (results.length === 1 ? "Movie" : "Movies") : "Titles";
   const accentColor = dominantColor || "#22d3ee";
@@ -314,6 +323,8 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
     results,
     heroMeta,
     yearSpan,
+    hasMovies,
+    hasSeries,
     countNoun,
     accentColor,
     watchedMap,
