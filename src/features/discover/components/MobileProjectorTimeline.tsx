@@ -3,7 +3,15 @@
 import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { FocusRequest, FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
+import { Clock } from "lucide-react";
+import {
+  FocusRequest,
+  FranchiseTimelineItem,
+  getTodayIsoDate,
+  isUpcomingItem,
+  itemKey,
+  withAlpha,
+} from "../utils/franchiseTimeline";
 import { WatchedBadgeButton } from "./WatchedBadgeButton";
 
 function MobileProjectorBeamTrack({ accentColor }: { accentColor: string }) {
@@ -162,6 +170,7 @@ function MobileSpotlightCone({
 }
 
 interface MobileProjectorTimelineProps {
+  today?: string;
   results: FranchiseTimelineItem[];
   accentColor: string;
   isSignedIn: boolean;
@@ -176,6 +185,7 @@ interface MobileProjectorTimelineProps {
 }
 
 export function MobileProjectorTimeline({
+  today = getTodayIsoDate(),
   results,
   accentColor,
   isSignedIn,
@@ -216,7 +226,8 @@ export function MobileProjectorTimeline({
           const year = date.slice(0, 4);
           const isLeft = index % 2 === 0;
           const key = itemKey(item);
-          const isWatched = !!watchedMap[key];
+          const isUpcoming = isUpcomingItem(item, today);
+          const isWatched = !isUpcoming && !!watchedMap[key];
           const isToggling = togglingIds.has(key);
           const isHighlighted = highlightedKey === key;
           const title = item.title || item.name || "Untitled";
@@ -293,7 +304,7 @@ export function MobileProjectorTimeline({
                 animate={isWatched ? { scale: [1, 1.12, 1] } : { scale: 1 }}
                 transition={{ duration: 0.3 }}
               >
-                {year || "•"}
+                {year || "TBA"}
                 {isWatched && (
                   <motion.div
                     className="absolute inset-0 rounded-full border"
@@ -329,16 +340,36 @@ export function MobileProjectorTimeline({
                   }
                 >
                   <div className="relative aspect-[2/3] w-full overflow-hidden bg-zinc-800">
-                    <img
-                      src={`https://image.tmdb.org/t/p/w342${item.poster_path}`}
-                      alt={title}
-                      className={`w-full h-full object-cover transition-all duration-300 ${
-                        isWatched ? "brightness-90 saturate-85" : ""
-                      }`}
-                      loading="lazy"
-                    />
+                    {item.poster_path ? (
+                      <img
+                        src={`https://image.tmdb.org/t/p/w342${item.poster_path}`}
+                        alt={title}
+                        className={`w-full h-full object-cover transition-all duration-300 ${
+                          isWatched ? "brightness-90 saturate-85" : isUpcoming ? "opacity-85" : ""
+                        }`}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-zinc-800/80 via-zinc-900 to-black flex flex-col items-center justify-center p-3 text-center">
+                        <Clock className="w-5 h-5 mb-1.5 opacity-70" style={{ color: accentColor }} />
+                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                          {year || "TBA"}
+                        </span>
+                      </div>
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                    {isSignedIn && (
+                    {isUpcoming ? (
+                      <div
+                        title="Upcoming release"
+                        className="absolute right-1.5 top-1.5 z-10 w-6 h-6 rounded-full bg-black/70 backdrop-blur-xs border flex items-center justify-center"
+                        style={{
+                          borderColor: withAlpha(accentColor, 0.45),
+                          color: accentColor,
+                        }}
+                      >
+                        <Clock className="w-3 h-3" />
+                      </div>
+                    ) : isSignedIn ? (
                       <div className="absolute right-1.5 top-1.5 z-10">
                         <WatchedBadgeButton
                           isWatched={isWatched}
@@ -347,7 +378,7 @@ export function MobileProjectorTimeline({
                           onClick={(e) => onToggleWatched(e, item)}
                         />
                       </div>
-                    )}
+                    ) : null}
                   </div>
 
                   <div className="px-2 py-1.5 bg-zinc-900/95">
@@ -357,14 +388,14 @@ export function MobileProjectorTimeline({
                     >
                       {title}
                     </h3>
-                    {(isWatched || year) && (
+                    {(isUpcoming || isWatched || year) && (
                       <p
                         className="mt-0.5 text-[9px] font-semibold"
                         style={{
-                          color: isWatched ? accentColor : withAlpha(accentColor, 0.78),
+                          color: isWatched || isUpcoming ? accentColor : withAlpha(accentColor, 0.78),
                         }}
                       >
-                        {isWatched ? "Watched" : year}
+                        {isUpcoming ? (year ? `Upcoming · ${year}` : "Announced") : isWatched ? "Watched" : year}
                       </p>
                     )}
                   </div>

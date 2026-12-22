@@ -11,9 +11,12 @@ import { extractDominantColor } from "@/utils/colorExtractor";
 import {
   CollectionMeta,
   FranchiseTimelineItem,
+  getTimelineTimestamp,
+  getTodayIsoDate,
   isJunkOrShort,
   isMcuValid,
   isStarWarsValid,
+  isUpcomingItem,
   itemKey,
 } from "../utils/franchiseTimeline";
 
@@ -21,6 +24,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
   const router = useRouter();
   const { user } = useSelector((state: RootState) => state.auth);
   const queryClient = useQueryClient();
+  const today = getTodayIsoDate();
 
   const [dominantColor, setDominantColor] = useState<string | null>(null);
   const [watchedMap, setWatchedMap] = useState<Record<string, boolean>>({});
@@ -35,7 +39,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
     isLoading,
     isFetching,
   } = useInfiniteQuery({
-    queryKey: ["franchise-timeline-v2", type, entityId, franchiseName],
+    queryKey: ["franchise-timeline-v3", type, entityId, franchiseName],
     queryFn: async ({ pageParam = 1 }) => {
       if (type === "collection") {
         const collectionIds = decodeURIComponent(entityId).split(",");
@@ -53,7 +57,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
               try {
                 const movieId = id.replace("movie:", "");
                 const details = await tmdbService.getTitleDetails("movie", movieId);
-                if (details && details.id && details.release_date && details.poster_path) {
+                if (details && details.id && (details.release_date || details.poster_path || details.title)) {
                   collectionParts.push({ ...details, media_type: "movie" as const });
                 }
               } catch {}
@@ -69,7 +73,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
                   }
                   if (Array.isArray(col.parts)) {
                     const parts = col.parts
-                      .filter((i: any) => i.release_date && i.poster_path)
+                      .filter((i: any) => i && i.id && (i.release_date || i.poster_path))
                       .map((i: any) => ({ ...i, media_type: "movie" as const }));
                     collectionParts.push(...parts);
                   }
@@ -82,9 +86,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
         const uniqueMap = new Map<string, FranchiseTimelineItem>();
         collectionParts.forEach((item) => uniqueMap.set(itemKey(item), item));
         const merged = Array.from(uniqueMap.values()).sort(
-          (a, b) =>
-            new Date(a.release_date || a.first_air_date || 0).getTime() -
-            new Date(b.release_date || b.first_air_date || 0).getTime()
+          (a, b) => getTimelineTimestamp(a) - getTimelineTimestamp(b)
         );
 
         const meta: CollectionMeta = {
@@ -106,27 +108,43 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
         ]);
 
         const movies = (moviesData.results || [])
-          .filter(
-            (i: any) =>
-              i.release_date &&
-              i.poster_path &&
-              !isJunkOrShort(i.title || i.name || "") &&
-              isStarWarsValid(i.title || i.name || "", franchiseName) &&
-              isMcuValid(i.title || i.name || "", i.release_date || "", franchiseName) &&
-              (i.vote_count === undefined || i.vote_count >= 15)
-          )
+          .filter((i: any) => {
+            const title = i.title || i.name || "";
+            const date = i.release_date || "";
+            if (
+              !date ||
+              isJunkOrShort(title) ||
+              !isStarWarsValid(title, franchiseName) ||
+              !isMcuValid(title, date, franchiseName)
+            ) {
+              return false;
+            }
+            const isFuture = date > today;
+            if (isFuture) {
+              return Boolean(i.poster_path || title);
+            }
+            return Boolean(i.poster_path) && (i.vote_count === undefined || i.vote_count >= 15);
+          })
           .map((i: any) => ({ ...i, media_type: "movie" as const }));
 
         const rawShows = (tvData.results || [])
-          .filter(
-            (i: any) =>
-              i.first_air_date &&
-              i.poster_path &&
-              !isJunkOrShort(i.title || i.name || "") &&
-              isStarWarsValid(i.title || i.name || "", franchiseName) &&
-              isMcuValid(i.title || i.name || "", i.first_air_date || "", franchiseName) &&
-              (i.vote_count === undefined || i.vote_count >= 10)
-          )
+          .filter((i: any) => {
+            const title = i.title || i.name || "";
+            const date = i.first_air_date || "";
+            if (
+              !date ||
+              isJunkOrShort(title) ||
+              !isStarWarsValid(title, franchiseName) ||
+              !isMcuValid(title, date, franchiseName)
+            ) {
+              return false;
+            }
+            const isFuture = date > today;
+            if (isFuture) {
+              return Boolean(i.poster_path || title);
+            }
+            return Boolean(i.poster_path) && (i.vote_count === undefined || i.vote_count >= 10);
+          })
           .map((i: any) => ({ ...i, media_type: "tv" as const }));
 
         const expandedShows: FranchiseTimelineItem[] = [];
@@ -160,9 +178,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
 
         const merged = [...movies, ...expandedShows];
         const sortedForMeta = [...merged].sort(
-          (a, b) =>
-            new Date(a.release_date || a.first_air_date || 0).getTime() -
-            new Date(b.release_date || b.first_air_date || 0).getTime()
+          (a, b) => getTimelineTimestamp(a) - getTimelineTimestamp(b)
         );
 
         const moreMovies = moviesData.page < moviesData.total_pages;
@@ -196,9 +212,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
     const uniqueMap = new Map<string, FranchiseTimelineItem>();
     rawResults.forEach((item) => uniqueMap.set(itemKey(item), item));
     return Array.from(uniqueMap.values()).sort(
-      (a, b) =>
-        new Date(a.release_date || a.first_air_date || 0).getTime() -
-        new Date(b.release_date || b.first_air_date || 0).getTime()
+      (a, b) => getTimelineTimestamp(a) - getTimelineTimestamp(b)
     );
   }, [rawResults]);
 
@@ -227,16 +241,13 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
   }, [heroMeta.posterPath, heroMeta.backdropPath]);
 
   const yearSpan = useMemo(() => {
-    if (results.length === 0) return null;
-    const firstYear = (results[0].release_date || results[0].first_air_date || "").slice(0, 4);
-    const lastYear = (
-      results[results.length - 1].release_date ||
-      results[results.length - 1].first_air_date ||
-      ""
-    ).slice(0, 4);
-    if (!firstYear) return null;
-    if (!lastYear || firstYear === lastYear) return firstYear;
-    return `${firstYear} – ${lastYear}`;
+    const years = results
+      .map((r) => (r.release_date || r.first_air_date || "").slice(0, 4))
+      .filter((y) => y.length === 4);
+    if (years.length === 0) return null;
+    const firstYear = years[0];
+    const lastYear = years[years.length - 1];
+    return firstYear === lastYear ? firstYear : `${firstYear} – ${lastYear}`;
   }, [results]);
 
   const fetchWatchedStatuses = useCallback(
@@ -264,13 +275,15 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
   );
 
   useEffect(() => {
-    if (results.length > 0) fetchWatchedStatuses(results);
-  }, [results, fetchWatchedStatuses]);
+    const released = results.filter((i) => !isUpcomingItem(i, today));
+    if (released.length > 0) fetchWatchedStatuses(released);
+  }, [results, today, fetchWatchedStatuses]);
 
   const handleToggleWatched = useCallback(
     async (e: React.MouseEvent, item: FranchiseTimelineItem) => {
       e.preventDefault();
       e.stopPropagation();
+      if (isUpcomingItem(item, today)) return;
       if (!user) return router.push("/login");
 
       const key = itemKey(item);
@@ -297,12 +310,19 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
         });
       }
     },
-    [user, router, togglingIds, queryClient]
+    [user, router, togglingIds, queryClient, today]
   );
 
+  const releasedCount = useMemo(
+    () => results.filter((i) => !isUpcomingItem(i, today)).length,
+    [results, today]
+  );
+
+  const upcomingCount = results.length - releasedCount;
+
   const watchedCount = useMemo(
-    () => results.filter((i) => watchedMap[itemKey(i)]).length,
-    [results, watchedMap]
+    () => results.filter((i) => !isUpcomingItem(i, today) && watchedMap[itemKey(i)]).length,
+    [results, watchedMap, today]
   );
 
   const hasMovies = useMemo(
@@ -320,9 +340,12 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
 
   return {
     user,
+    today,
     results,
     heroMeta,
     yearSpan,
+    releasedCount,
+    upcomingCount,
     hasMovies,
     hasSeries,
     countNoun,

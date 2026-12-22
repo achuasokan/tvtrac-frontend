@@ -3,7 +3,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { FocusRequest, FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
+import { Clock } from "lucide-react";
+import {
+  FocusRequest,
+  FranchiseTimelineItem,
+  getTodayIsoDate,
+  isUpcomingItem,
+  itemKey,
+  withAlpha,
+} from "../utils/franchiseTimeline";
 import { WatchedBadgeButton } from "./WatchedBadgeButton";
 
 const timelineScrollCache = new Map<string, number>();
@@ -211,6 +219,7 @@ function SpotlightCone({
 
 interface DesktopProjectorTimelineProps {
   scrollCacheKey: string;
+  today?: string;
   results: FranchiseTimelineItem[];
   accentColor: string;
   isSignedIn: boolean;
@@ -227,6 +236,7 @@ interface DesktopProjectorTimelineProps {
 
 export function DesktopProjectorTimeline({
   scrollCacheKey,
+  today = getTodayIsoDate(),
   results,
   accentColor,
   isSignedIn,
@@ -393,7 +403,8 @@ export function DesktopProjectorTimeline({
             const year = date.slice(0, 4);
             const isTop = index % 2 === 0;
             const key = itemKey(item);
-            const isWatched = !!watchedMap[key];
+            const isUpcoming = isUpcomingItem(item, today);
+            const isWatched = !isUpcoming && !!watchedMap[key];
             const isToggling = togglingIds.has(key);
             const isHighlighted = highlightedKey === key;
 
@@ -463,7 +474,7 @@ export function DesktopProjectorTimeline({
                     ...(isWatched ? { color: accentColor } : {}),
                   }}
                 >
-                  {year}
+                  {year || "TBA"}
                 </div>
 
                 <div
@@ -492,14 +503,23 @@ export function DesktopProjectorTimeline({
                   }}
                 >
                   <div className="relative w-full overflow-hidden" style={{ aspectRatio: "2/3" }}>
-                    <img
-                      src={`https://image.tmdb.org/t/p/w342${item.poster_path}`}
-                      alt={item.title || item.name}
-                      draggable={false}
-                      className={`w-full h-full object-cover transition-all duration-300 ${
-                        isWatched ? "brightness-90 saturate-85" : ""
-                      }`}
-                    />
+                    {item.poster_path ? (
+                      <img
+                        src={`https://image.tmdb.org/t/p/w342${item.poster_path}`}
+                        alt={item.title || item.name}
+                        draggable={false}
+                        className={`w-full h-full object-cover transition-all duration-300 ${
+                          isWatched ? "brightness-90 saturate-85" : isUpcoming ? "opacity-85" : ""
+                        }`}
+                      />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-zinc-800/80 via-zinc-900 to-black flex flex-col items-center justify-center p-3 text-center">
+                        <Clock className="w-5 h-5 mb-1.5 opacity-70" style={{ color: accentColor }} />
+                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider">
+                          {year || "TBA"}
+                        </span>
+                      </div>
+                    )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
                     {isWatched && (
                       <motion.div
@@ -524,7 +544,18 @@ export function DesktopProjectorTimeline({
                     >
                       {item.media_type === "movie" ? "Movie" : "Series"}
                     </div>
-                    {isSignedIn && (
+                    {isUpcoming ? (
+                      <div
+                        title="Upcoming release"
+                        className="absolute right-1.5 top-1.5 z-10 w-6 h-6 rounded-full bg-black/70 backdrop-blur-xs border flex items-center justify-center"
+                        style={{
+                          borderColor: withAlpha(accentColor, 0.45),
+                          color: accentColor,
+                        }}
+                      >
+                        <Clock className="w-3 h-3" />
+                      </div>
+                    ) : isSignedIn ? (
                       <div className="absolute right-1.5 top-1.5 z-10">
                         <WatchedBadgeButton
                           isWatched={isWatched}
@@ -533,8 +564,8 @@ export function DesktopProjectorTimeline({
                           onClick={(e) => onToggleWatched(e, item)}
                         />
                       </div>
-                    )}
-                    {item.vote_average ? (
+                    ) : null}
+                    {!isUpcoming && item.vote_average ? (
                       <div className="absolute bottom-1.5 right-1.5 flex items-center gap-0.5 rounded bg-black/60 px-1.5 py-0.5 text-[8px] font-bold text-white">
                         ★ {item.vote_average.toFixed(1)}
                       </div>
@@ -550,10 +581,10 @@ export function DesktopProjectorTimeline({
                     <p
                       className="mt-0.5 text-[9px] font-semibold"
                       style={{
-                        color: isWatched ? accentColor : withAlpha(accentColor, 0.78),
+                        color: isWatched || isUpcoming ? accentColor : withAlpha(accentColor, 0.78),
                       }}
                     >
-                      {isWatched ? "Watched" : year}
+                      {isUpcoming ? (year ? `Upcoming · ${year}` : "Announced") : isWatched ? "Watched" : year}
                     </p>
                   </div>
                 </div>

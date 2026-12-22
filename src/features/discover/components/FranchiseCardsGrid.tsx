@@ -2,11 +2,19 @@
 
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { Calendar, Star } from "lucide-react";
-import { FocusRequest, FranchiseTimelineItem, itemKey, withAlpha } from "../utils/franchiseTimeline";
+import { Calendar, Clock, Star } from "lucide-react";
+import {
+  FocusRequest,
+  FranchiseTimelineItem,
+  getTodayIsoDate,
+  isUpcomingItem,
+  itemKey,
+  withAlpha,
+} from "../utils/franchiseTimeline";
 import { WatchedBadgeButton } from "./WatchedBadgeButton";
 
 interface FranchiseCardsGridProps {
+  today?: string;
   results: FranchiseTimelineItem[];
   accentColor: string;
   isSignedIn: boolean;
@@ -22,6 +30,7 @@ interface FranchiseCardsGridProps {
 }
 
 export function FranchiseCardsGrid({
+  today = getTodayIsoDate(),
   results,
   accentColor,
   isSignedIn,
@@ -55,7 +64,8 @@ export function FranchiseCardsGrid({
       <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4 md:gap-6">
         {results.map((item, index) => {
           const key = itemKey(item);
-          const isWatched = !!watchedMap[key];
+          const isUpcoming = isUpcomingItem(item, today);
+          const isWatched = !isUpcoming && !!watchedMap[key];
           const isToggling = togglingIds.has(key);
           const isHighlighted = highlightedKey === key;
           const displayNumber = sagaIndexMap?.get(key) ?? index + 1;
@@ -106,18 +116,32 @@ export function FranchiseCardsGrid({
                   <img
                     src={`https://image.tmdb.org/t/p/w500${item.poster_path}`}
                     alt={title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    className={`w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ${
+                      isUpcoming ? "opacity-85" : ""
+                    }`}
                     loading="lazy"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-600 gap-2 p-4 text-center">
-                    <span className="font-bold text-sm">{title}</span>
+                  <div className="w-full h-full flex flex-col items-center justify-center text-zinc-400 gap-2 p-4 text-center bg-gradient-to-br from-zinc-800/80 via-zinc-900 to-black">
+                    <Clock className="w-5 h-5 opacity-75" style={{ color: accentColor }} />
+                    <span className="font-bold text-xs text-zinc-300 line-clamp-2">{title}</span>
                   </div>
                 )}
 
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
-                {isSignedIn && (
+                {isUpcoming ? (
+                  <div
+                    className="absolute top-2 right-2 z-10 inline-flex items-center gap-1 rounded-md bg-black/75 backdrop-blur-xs px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider border"
+                    style={{
+                      borderColor: withAlpha(accentColor, 0.45),
+                      color: accentColor,
+                    }}
+                  >
+                    <Clock className="w-2.5 h-2.5" />
+                    <span>Soon</span>
+                  </div>
+                ) : isSignedIn ? (
                   <div className="absolute top-2 right-2 z-10">
                     <WatchedBadgeButton
                       isWatched={isWatched}
@@ -126,7 +150,7 @@ export function FranchiseCardsGrid({
                       onClick={(e) => onToggleWatched(e, item)}
                     />
                   </div>
-                )}
+                ) : null}
               </div>
 
               <div className="flex flex-col px-1">
@@ -137,11 +161,24 @@ export function FranchiseCardsGrid({
                   {title}
                 </h3>
                 <div className="flex items-center justify-between mt-1">
-                  <div className="flex items-center gap-1.5 text-zinc-500">
-                    <Calendar className="w-3 h-3" />
-                    <span className="text-[10px] font-semibold">{year || "TBA"}</span>
+                  <div
+                    className="flex items-center gap-1.5"
+                    style={{ color: isUpcoming ? accentColor : undefined }}
+                  >
+                    {isUpcoming ? (
+                      <Clock className="w-3 h-3" />
+                    ) : (
+                      <Calendar className="w-3 h-3 text-zinc-500" />
+                    )}
+                    <span
+                      className={`text-[10px] font-semibold ${
+                        isUpcoming ? "" : "text-zinc-500"
+                      }`}
+                    >
+                      {isUpcoming ? (year ? `Soon · ${year}` : "Announced") : year || "TBA"}
+                    </span>
                   </div>
-                  {item.vote_average && item.vote_average > 0 ? (
+                  {!isUpcoming && item.vote_average && item.vote_average > 0 ? (
                     <div
                       className="flex items-center gap-1 transition-colors duration-500"
                       style={{ color: accentColor }}

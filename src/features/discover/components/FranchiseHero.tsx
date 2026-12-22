@@ -18,6 +18,8 @@ interface FranchiseHeroProps {
   heroMeta: CollectionMeta;
   accentColor: string;
   totalCount: number;
+  releasedCount: number;
+  upcomingCount: number;
   hasMore: boolean;
   countNoun: string;
   yearSpan: string | null;
@@ -33,6 +35,8 @@ export function FranchiseHero({
   heroMeta,
   accentColor,
   totalCount,
+  releasedCount,
+  upcomingCount,
   hasMore,
   countNoun,
   yearSpan,
@@ -46,7 +50,7 @@ export function FranchiseHero({
   const overview = heroMeta.overview?.trim() || "";
   const isLongOverview = overview.length > 180;
   const progressPercent =
-    totalCount > 0 ? Math.min(100, Math.round((watchedCount / totalCount) * 100)) : 0;
+    releasedCount > 0 ? Math.min(100, Math.round((watchedCount / releasedCount) * 100)) : 0;
 
   return (
     <div className="relative min-h-[390px] sm:min-h-[440px] md:min-h-[490px] w-full flex items-end overflow-hidden">
@@ -117,7 +121,18 @@ export function FranchiseHero({
               </>
             )}
 
-            {isSignedIn && totalCount > 0 && (
+            {upcomingCount > 0 && (
+              <>
+                <span className="text-zinc-600" aria-hidden="true">
+                  •
+                </span>
+                <span className="font-semibold text-zinc-400 whitespace-nowrap">
+                  {upcomingCount} Upcoming
+                </span>
+              </>
+            )}
+
+            {isSignedIn && releasedCount > 0 && (
               <>
                 <span className="text-zinc-600" aria-hidden="true">
                   •
@@ -127,14 +142,14 @@ export function FranchiseHero({
                   style={{ color: accentColor }}
                 >
                   <Check className="w-3.5 h-3.5 shrink-0" />
-                  {watchedCount}/{totalCount} Watched
+                  {watchedCount}/{releasedCount} Watched
                 </span>
               </>
             )}
           </div>
 
           {/* Integrated Progress + Next Up Mini-Card */}
-          {isSignedIn && totalCount > 0 && (
+          {isSignedIn && releasedCount > 0 && (
             <div className="mt-2.5 max-w-md">
               {nextUpItem && onJumpToNextUp ? (
                 <button

@@ -28,7 +28,24 @@ export interface FocusRequest {
 }
 
 export const itemKey = (item: FranchiseTimelineItem) =>
-  `${item.media_type}-${item.id}-${item.first_air_date || item.release_date || ""}`;
+  `${item.media_type}-${item.id}-${item.first_air_date || item.release_date || "tba"}`;
+
+export function getTodayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function isUpcomingItem(item: FranchiseTimelineItem, today = getTodayIsoDate()): boolean {
+  const date = item.release_date || item.first_air_date || "";
+  if (!date) return true;
+  return date > today;
+}
+
+export function getTimelineTimestamp(item: FranchiseTimelineItem): number {
+  const date = item.release_date || item.first_air_date || "";
+  if (!date) return Number.POSITIVE_INFINITY;
+  const ts = new Date(date).getTime();
+  return Number.isNaN(ts) ? Number.POSITIVE_INFINITY : ts;
+}
 
 export function withAlpha(color: string, alpha: number): string {
   if (color.startsWith("rgb(")) {

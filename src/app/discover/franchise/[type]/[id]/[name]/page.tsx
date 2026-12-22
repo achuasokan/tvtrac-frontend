@@ -17,6 +17,7 @@ import {
   FranchiseSortOrder,
   FranchiseStatusFilter,
   FranchiseViewMode,
+  isUpcomingItem,
   itemKey,
   withAlpha,
 } from "@/features/discover/utils/franchiseTimeline";
@@ -64,9 +65,12 @@ export default function FranchiseTimelinePage() {
 
   const {
     user,
+    today,
     results,
     heroMeta,
     yearSpan,
+    releasedCount,
+    upcomingCount,
     hasMovies,
     hasSeries,
     countNoun,
@@ -166,9 +170,10 @@ export default function FranchiseTimelinePage() {
   }, [results]);
 
   const nextUpItem = useMemo<NextUpSummary | null>(() => {
-    if (!user || results.length === 0 || watchedCount >= results.length) return null;
+    if (!user || releasedCount === 0 || watchedCount >= releasedCount) return null;
     for (let i = 0; i < results.length; i++) {
       const item = results[i];
+      if (isUpcomingItem(item, today)) continue;
       const key = itemKey(item);
       if (!watchedMap[key]) {
         return {
@@ -181,7 +186,7 @@ export default function FranchiseTimelinePage() {
       }
     }
     return null;
-  }, [user, results, watchedMap, watchedCount]);
+  }, [user, results, today, releasedCount, watchedMap, watchedCount]);
 
   const showMediaFilter = hasMovies && hasSeries;
   const effectiveStatusFilter: FranchiseStatusFilter = user ? statusFilter : "all";
@@ -190,9 +195,10 @@ export default function FranchiseTimelinePage() {
   const filteredResults = useMemo(() => {
     const filtered = results.filter((item) => {
       const key = itemKey(item);
-      const isWatched = !!watchedMap[key];
+      const isUpcoming = isUpcomingItem(item, today);
+      const isWatched = !isUpcoming && !!watchedMap[key];
       if (effectiveStatusFilter === "watched" && !isWatched) return false;
-      if (effectiveStatusFilter === "unwatched" && isWatched) return false;
+      if (effectiveStatusFilter === "unwatched" && (isWatched || isUpcoming)) return false;
       if (effectiveMediaFilter !== "all" && item.media_type !== effectiveMediaFilter) {
         return false;
       }
@@ -200,7 +206,7 @@ export default function FranchiseTimelinePage() {
     });
 
     return sortOrder === "newest" ? [...filtered].reverse() : filtered;
-  }, [results, watchedMap, effectiveStatusFilter, effectiveMediaFilter, sortOrder]);
+  }, [results, today, watchedMap, effectiveStatusFilter, effectiveMediaFilter, sortOrder]);
 
   const activeFilterCount =
     (effectiveStatusFilter !== "all" ? 1 : 0) +
@@ -284,6 +290,8 @@ export default function FranchiseTimelinePage() {
         heroMeta={heroMeta}
         accentColor={accentColor}
         totalCount={results.length}
+        releasedCount={releasedCount}
+        upcomingCount={upcomingCount}
         hasMore={!!hasNextPage}
         countNoun={countNoun}
         yearSpan={yearSpan}
@@ -565,6 +573,7 @@ export default function FranchiseTimelinePage() {
           <>
             <DesktopProjectorTimeline
               scrollCacheKey={`${type}:${entityId}`}
+              today={today}
               results={filteredResults}
               accentColor={accentColor}
               isSignedIn={!!user}
@@ -579,6 +588,7 @@ export default function FranchiseTimelinePage() {
               highlightedKey={highlightedKey}
             />
             <MobileProjectorTimeline
+              today={today}
               results={filteredResults}
               accentColor={accentColor}
               isSignedIn={!!user}
@@ -594,6 +604,7 @@ export default function FranchiseTimelinePage() {
           </>
         ) : (
           <FranchiseCardsGrid
+            today={today}
             results={filteredResults}
             accentColor={accentColor}
             isSignedIn={!!user}
