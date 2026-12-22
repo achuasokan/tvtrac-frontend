@@ -73,8 +73,8 @@ export default function FranchiseTimelinePage() {
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center bg-[#050505] text-white min-h-screen">
-        <div className="h-9 w-9 rounded-full border-4 border-zinc-800 border-t-amber-500 animate-spin shadow-[0_0_15px_rgba(245,158,11,0.4)]" />
-        <p className="mt-4 text-amber-400/90 font-bold tracking-[0.25em] uppercase text-xs">
+        <div className="h-9 w-9 rounded-full border-4 border-zinc-800 border-t-[#2dd4bf] animate-spin shadow-[0_0_15px_rgba(45,212,191,0.35)]" />
+        <p className="mt-4 text-[#2dd4bf]/90 font-bold tracking-[0.25em] uppercase text-xs">
           Loading Collection...
         </p>
       </div>
