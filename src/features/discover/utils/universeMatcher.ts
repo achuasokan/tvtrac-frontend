@@ -75,7 +75,7 @@ function matchCompanyOrKeywordUniverse(details: any): FranchiseDef | null {
   return null;
 }
 
-function isSameSeriesName(a: string, b: string): boolean {
+export function isSameSeriesName(a: string, b: string): boolean {
   const norm = (s: string) =>
     s
       .toLowerCase()
@@ -138,6 +138,43 @@ export function findParentUniverseForTitle(
 
   // 3. Shared Studio / Keyword Universe match (e.g. MCU, Star Wars, DCU)
   return matchCompanyOrKeywordUniverse(details);
+}
+
+/**
+ * Resolves ANY matching curated franchise/universe from FRANCHISES for a movie or TV show
+ * (prioritizing shared Universes and expanded multi-part sagas, then exact collection or movie:<id> matches).
+ * Used for the Title Page "Part of [Franchise Name] • View Timeline" progress card.
+ */
+export function findCuratedFranchiseForTitle(
+  details: any,
+  mediaType: string
+): FranchiseDef | null {
+  if (!details) return null;
+
+  // 1. Prefer broader shared Universe / expanded saga first (e.g. Iron Man -> MCU, Stree -> Maddock, Annabelle -> Conjuring)
+  const broaderUniverse = findParentUniverseForTitle(details, mediaType);
+  if (broaderUniverse) return broaderUniverse;
+
+  const colId = details?.belongs_to_collection?.id
+    ? String(details.belongs_to_collection.id)
+    : null;
+
+  // 2. Exact movie:<id> match against all curated collection entries (e.g. Dhoom, Krrish, Hera Pheri, Don, Pacific Rim)
+  if (mediaType === "movie" && details.id) {
+    const movieToken = `movie:${details.id}`;
+    const direct = COLLECTION_FRANCHISES.find((f) => getTokens(f.id).includes(movieToken));
+    if (direct) return direct;
+  }
+
+  // 3. Exact collection ID match against all curated franchises (e.g. James Bond 645, John Wick 404609, LCU 1539122)
+  if (colId) {
+    const exactCollection = COLLECTION_FRANCHISES.find((f) =>
+      getTokens(f.id).includes(colId)
+    );
+    if (exactCollection) return exactCollection;
+  }
+
+  return null;
 }
 
 /**

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { RatingsBar } from "@/components/ui/RatingsBar";
 import { extractCrewNames, getProviderLink } from "../utils/titleHelpers";
+import { FranchiseTimelineLinkCard } from "./FranchiseTimelineLinkCard";
 
 const MovieDiscussionSection = dynamic(
   () =>
@@ -248,6 +249,15 @@ export function TitleAboutTab({
           </div>
         )}
       </div>
+
+      <FranchiseTimelineLinkCard
+        id={id}
+        mediaType={mediaType}
+        details={details}
+        dominantColor={dominantColor}
+        userId={user?.id || (user as any)?._id || null}
+        isWatched={isWatched}
+      />
 
       {mediaType === "movie" && (
         <MovieDiscussionSection

@@ -293,6 +293,7 @@ export function useTitleDetailsPage(mediaType: string, id: string) {
       queryClient.invalidateQueries({ queryKey: ["profile", "history"] });
       queryClient.invalidateQueries({ queryKey: ["profile", "stats"] });
       queryClient.invalidateQueries({ queryKey: ["watchlist"] });
+      queryClient.invalidateQueries({ queryKey: ["franchise-card-progress"] });
     } catch (error) {
       console.error("Failed to toggle watched status", error);
     } finally {
