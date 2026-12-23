@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef, useMemo, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSelector } from "react-redux";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RootState } from "@/store";
 import { api } from "@/lib/api";
 import { tmdbService } from "@/services/tmdb.service";
@@ -19,6 +19,7 @@ import {
   isUpcomingItem,
   itemKey,
 } from "../utils/franchiseTimeline";
+import { findParentUniverseForCollection } from "../utils/universeMatcher";
 
 export function useFranchiseTimeline(type: string, entityId: string, franchiseName: string) {
   const router = useRouter();
@@ -334,6 +335,32 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
     [results]
   );
 
+  const directCollectionUniverse = useMemo(
+    () => findParentUniverseForCollection(type, entityId, results),
+    [type, entityId, results]
+  );
+
+  const leadItem = results[0];
+  const shouldFetchLeadDetails =
+    type === "collection" &&
+    !directCollectionUniverse &&
+    Boolean(leadItem?.id) &&
+    !decodeURIComponent(entityId).includes(",");
+
+  const { data: leadTitleDetails } = useQuery({
+    queryKey: ["title-universe-lead", leadItem?.media_type, String(leadItem?.id || "")],
+    queryFn: () => tmdbService.getTitleDetails(leadItem.media_type, leadItem.id),
+    enabled: shouldFetchLeadDetails,
+    staleTime: 1000 * 60 * 60 * 24,
+  });
+
+  const parentUniverse = useMemo(
+    () =>
+      directCollectionUniverse ||
+      findParentUniverseForCollection(type, entityId, results, leadTitleDetails),
+    [directCollectionUniverse, type, entityId, results, leadTitleDetails]
+  );
+
   const allMoviesOnly = results.length > 0 && results.every((r) => r.media_type === "movie");
   const countNoun = allMoviesOnly ? (results.length === 1 ? "Movie" : "Movies") : "Titles";
   const accentColor = dominantColor || "#22d3ee";
@@ -350,6 +377,7 @@ export function useFranchiseTimeline(type: string, entityId: string, franchiseNa
     hasSeries,
     countNoun,
     accentColor,
+    parentUniverse,
     watchedMap,
     togglingIds,
     watchedCount,

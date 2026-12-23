@@ -1,10 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Music, Pause, Play, RotateCcw } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowRight, Music, Pause, Play, RotateCcw } from "lucide-react";
 import { BoxOfficeCard } from "@/features/title/components/BoxOfficeCard";
 import { MediaGallery } from "@/features/title/components/MediaGallery";
 import { ExternalLinksHub } from "@/features/title/components/ExternalLinksHub";
+import { fetchFranchiseMeta, franchiseMetaQueryKey } from "@/features/discover/utils/franchiseMeta";
+import { withAlpha } from "@/features/discover/utils/franchiseTimeline";
+import {
+  buildFranchiseUrl,
+  findParentUniverseForTitle,
+} from "@/features/discover/utils/universeMatcher";
 
 interface TitleMoreTabProps {
   mediaType: string;
@@ -51,6 +58,16 @@ export function TitleMoreTab({
     details.omdb.Rated !== "N/A" &&
     details.omdb.Rated !== "Not Rated";
   const hasAwards = Boolean(details?.omdb?.Awards) && details.omdb.Awards !== "N/A";
+  const parentUniverse = findParentUniverseForTitle(details, mediaType);
+
+  const { data: universeMeta } = useQuery({
+    queryKey: parentUniverse ? franchiseMetaQueryKey(parentUniverse) : ["franchise-meta-none"],
+    queryFn: () => fetchFranchiseMeta(parentUniverse!),
+    enabled: Boolean(parentUniverse),
+    staleTime: 1000 * 60 * 60 * 6,
+  });
+
+  const universeGlowColor = dominantColor || "#2dd4bf";
 
   return (
     <div className="animate-in fade-in duration-300 w-full flex flex-col items-center justify-center min-h-[120px] px-0">
@@ -87,37 +104,111 @@ export function TitleMoreTab({
         )}
 
         {details?.belongs_to_collection && (
-          <Link
-            href={`/collection/${details.belongs_to_collection.id}`}
-            className="block w-full max-w-3xl mx-auto mb-5 sm:mb-6 group"
-          >
-            <div className="relative w-full h-24 sm:h-32 md:h-40 rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-500 transition-colors shadow-2xl bg-zinc-900">
+          <div className="relative w-full max-w-3xl mx-auto mb-5 sm:mb-6 rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-600/80 transition-colors shadow-2xl bg-zinc-950 text-left flex flex-col sm:flex-row">
+            {/* Primary Series Half */}
+            <Link
+              href={`/discover/franchise/collection/${details.belongs_to_collection.id}/${encodeURIComponent(details.belongs_to_collection.name || "Collection")}`}
+              className="relative flex-1 min-w-0 p-4 sm:p-6 md:p-7 flex items-center justify-between gap-3 group overflow-hidden"
+            >
               {(details.belongs_to_collection.backdrop_path || details.backdrop_path) && (
                 <img
                   src={`https://image.tmdb.org/t/p/w780${details.belongs_to_collection.backdrop_path || details.backdrop_path}`}
                   alt={details.belongs_to_collection.name}
+                  className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-55 group-hover:scale-105 transition-all duration-500"
+                />
+              )}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/30" />
+
+              <div className="relative z-10 min-w-0 flex flex-col justify-center">
+                <span className="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1">
+                  Part of a Series
+                </span>
+                <h3 className="text-base sm:text-xl md:text-2xl font-extrabold text-white tracking-tight leading-tight group-hover:text-amber-50 transition-colors truncate">
+                  {details.belongs_to_collection.name}
+                </h3>
+              </div>
+
+              <div className="relative z-10 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/10 flex items-center justify-center backdrop-blur-sm group-hover:bg-white/20 transition-colors shrink-0">
+                <ArrowRight className="h-4 w-4 sm:h-4.5 sm:w-4.5 text-white group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </Link>
+
+            {/* Integrated Full Universe Split Half */}
+            {parentUniverse && (
+              <Link
+                href={buildFranchiseUrl(parentUniverse)}
+                className="relative sm:w-[34%] md:w-[32%] shrink-0 px-4 py-3 sm:p-5 md:p-6 flex items-center justify-between gap-3 border-t sm:border-t-0 sm:border-l border-white/10 group overflow-hidden transition-colors"
+                style={{
+                  background: `radial-gradient(120% 100% at 100% 50%, ${withAlpha(universeGlowColor, 0.22)} 0%, rgba(12,12,16,0.92) 78%)`,
+                }}
+              >
+                {(universeMeta?.backdrop || universeMeta?.poster) && (
+                  <img
+                    src={universeMeta.backdrop || universeMeta.poster!}
+                    alt={parentUniverse.name}
+                    className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-55 group-hover:scale-105 transition-all duration-500"
+                  />
+                )}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-black/30" />
+
+                <div className="relative z-10 min-w-0 flex flex-col justify-center">
+                  <span
+                    className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-[0.2em] mb-0.5 sm:mb-1"
+                    style={{ color: universeGlowColor }}
+                  >
+                    Full Universe
+                  </span>
+                  <span className="text-sm sm:text-lg md:text-xl font-extrabold text-white tracking-tight leading-tight truncate">
+                    {parentUniverse.name}
+                  </span>
+                  {universeMeta?.countLabel && (
+                    <span className="text-[10px] sm:text-[11px] font-semibold text-zinc-400 mt-0.5">
+                      {universeMeta.countLabel}
+                    </span>
+                  )}
+                </div>
+
+                <ArrowRight
+                  className="relative z-10 w-4 h-4 text-zinc-300 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0"
+                  style={{ color: universeGlowColor }}
+                />
+              </Link>
+            )}
+          </div>
+        )}
+
+        {!details?.belongs_to_collection && parentUniverse && (
+          <Link
+            href={buildFranchiseUrl(parentUniverse)}
+            className="block w-full max-w-3xl mx-auto mb-5 sm:mb-6 group text-left"
+          >
+            <div className="relative w-full h-24 sm:h-32 md:h-40 rounded-xl overflow-hidden border border-zinc-800 hover:border-zinc-500 transition-colors shadow-2xl bg-zinc-900">
+              {(universeMeta?.backdrop || details.backdrop_path || universeMeta?.poster) && (
+                <img
+                  src={
+                    universeMeta?.backdrop ||
+                    (details.backdrop_path
+                      ? `https://image.tmdb.org/t/p/w780${details.backdrop_path}`
+                      : universeMeta!.poster!)
+                  }
+                  alt={parentUniverse.name}
                   className="absolute inset-0 w-full h-full object-cover opacity-40 group-hover:opacity-60 transition-opacity duration-500"
                 />
               )}
               <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent" />
-              <div className="absolute inset-0 p-4 sm:p-6 md:p-8 flex flex-col justify-center">
-                <span className="text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest mb-1 sm:mb-2">
-                  Part of a Series
+              <div className="absolute inset-0 p-4 sm:p-6 md:p-8 flex flex-col justify-center pr-16">
+                <span
+                  className="text-[10px] sm:text-xs font-bold uppercase tracking-widest mb-1 sm:mb-2"
+                  style={{ color: universeGlowColor }}
+                >
+                  Part of a Universe
                 </span>
-                <h3 className="text-lg sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-tight group-hover:text-amber-50 transition-colors">
-                  {details.belongs_to_collection.name}
+                <h3 className="text-lg sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-tight group-hover:text-amber-50 transition-colors truncate">
+                  {parentUniverse.name}
                 </h3>
               </div>
               <div className="absolute right-4 sm:right-6 md:right-8 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/10 flex items-center justify-center backdrop-blur-sm group-hover:bg-white/20 transition-colors">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4 sm:h-5 sm:w-5 text-white"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                </svg>
+                <ArrowRight className="h-4 w-4 sm:h-5 sm:w-5 text-white group-hover:translate-x-0.5 transition-transform" />
               </div>
             </div>
           </Link>

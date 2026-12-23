@@ -107,7 +107,7 @@ export const FRANCHISES: FranchiseDef[] = [
   { name: "Finding Nemo", id: 137697, type: "collection", categories: ["Animation", "Comedy"], size: "short" },
   { name: "Cars", id: 87118, type: "collection", categories: ["Animation", "Comedy"], size: "short" },
   { name: "Sonic the Hedgehog", id: 720879, type: "collection", categories: ["Animation", "Action", "Comedy"], size: "short" },
-  { name: "LCU (Lokesh Universe)", id: "movie:587030,movie:743563,movie:949229", type: "collection", categories: ["Indian", "Universes", "Action"], size: "short" },
+  { name: "LCU (Lokesh Universe)", id: 1539122, type: "collection", categories: ["Indian", "Universes", "Action"], size: "long" },
   { name: "Dhoom", id: "movie:17478,movie:14194,movie:44977", type: "collection", categories: ["Indian", "Action"], size: "short" },
   { name: "Train to Busan", id: 619537, type: "collection", categories: ["Horror", "Action"], size: "short" },
   { name: "[REC]", id: 74508, type: "collection", categories: ["Horror"], size: "long" },

@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ArrowRight, Calendar, Check, Play } from "lucide-react";
+import { FranchiseDef } from "../data/franchises";
 import { CollectionMeta, withAlpha } from "../utils/franchiseTimeline";
+import { buildFranchiseUrl } from "../utils/universeMatcher";
 
 export interface NextUpSummary {
   key: string;
@@ -27,6 +30,7 @@ interface FranchiseHeroProps {
   watchedCount: number;
   nextUpItem: NextUpSummary | null;
   onJumpToNextUp?: (key: string) => void;
+  parentUniverse?: FranchiseDef | null;
 }
 
 export function FranchiseHero({
@@ -44,6 +48,7 @@ export function FranchiseHero({
   watchedCount,
   nextUpItem,
   onJumpToNextUp,
+  parentUniverse,
 }: FranchiseHeroProps) {
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
 
@@ -147,6 +152,24 @@ export function FranchiseHero({
               </>
             )}
           </div>
+
+          {parentUniverse && (
+            <div className="mt-1">
+              <Link
+                href={buildFranchiseUrl(parentUniverse)}
+                className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-zinc-400 hover:text-white transition-colors duration-200 group w-fit"
+              >
+                <span>Part of</span>
+                <span
+                  className="font-bold underline underline-offset-4 decoration-white/25 group-hover:decoration-current transition-colors"
+                  style={{ color: accentColor }}
+                >
+                  {parentUniverse.name}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-zinc-500 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
+              </Link>
+            </div>
+          )}
 
           {/* Integrated Progress + Next Up Mini-Card */}
           {isSignedIn && releasedCount > 0 && (
