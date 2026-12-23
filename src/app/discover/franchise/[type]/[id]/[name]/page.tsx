@@ -75,6 +75,7 @@ export default function FranchiseTimelinePage() {
     hasSeries,
     countNoun,
     accentColor,
+    parentUniverse,
     watchedMap,
     togglingIds,
     watchedCount,
@@ -299,6 +300,7 @@ export default function FranchiseTimelinePage() {
         watchedCount={watchedCount}
         nextUpItem={nextUpItem}
         onJumpToNextUp={handleJumpToNextUp}
+        parentUniverse={parentUniverse}
       />
 
       {/* Section Header + Filter/Order Dropdown + Timeline / Cards Toggle */}

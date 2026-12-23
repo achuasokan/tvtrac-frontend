@@ -4,12 +4,13 @@ import { isJunkOrShort, isMcuValid, isStarWarsValid } from "./franchiseTimeline"
 
 export interface FranchiseMeta {
   poster: string | null;
+  backdrop: string | null;
   countLabel: string | null;
   yearSpan: string | null;
 }
 
 export function franchiseMetaQueryKey(f: FranchiseDef) {
-  return ["franchise-meta-v5", f.type, f.id, f.name] as const;
+  return ["franchise-meta-v6", f.type, f.id, f.name] as const;
 }
 
 function formatYearSpan(dates: string[]): string | null {
@@ -45,12 +46,16 @@ export async function fetchFranchiseMeta(f: FranchiseDef): Promise<FranchiseMeta
       );
 
       let poster: string | null = null;
+      let backdrop: string | null = null;
       const allValidParts: any[] = [];
 
       for (const col of collections) {
         if (!col) continue;
         if (!poster && col.poster_path) {
           poster = `https://image.tmdb.org/t/p/w500${col.poster_path}`;
+        }
+        if (!backdrop && col.backdrop_path) {
+          backdrop = `https://image.tmdb.org/t/p/w780${col.backdrop_path}`;
         }
         if (Array.isArray(col.parts)) {
           const validParts = col.parts.filter(
@@ -60,11 +65,17 @@ export async function fetchFranchiseMeta(f: FranchiseDef): Promise<FranchiseMeta
         }
       }
 
-      if (!poster && allValidParts.length > 0) {
+      if ((!poster || !backdrop) && allValidParts.length > 0) {
         const releasedParts = allValidParts.filter((p) => p.release_date <= today);
         const preferred = releasedParts[0] || allValidParts[0];
-        if (preferred?.poster_path) {
+        if (!poster && preferred?.poster_path) {
           poster = `https://image.tmdb.org/t/p/w500${preferred.poster_path}`;
+        }
+        const backdropCandidate =
+          releasedParts.find((p) => p.backdrop_path) ||
+          allValidParts.find((p) => p.backdrop_path);
+        if (!backdrop && backdropCandidate?.backdrop_path) {
+          backdrop = `https://image.tmdb.org/t/p/w780${backdropCandidate.backdrop_path}`;
         }
       }
 
@@ -73,6 +84,7 @@ export async function fetchFranchiseMeta(f: FranchiseDef): Promise<FranchiseMeta
 
       return {
         poster,
+        backdrop,
         countLabel:
           totalMovies > 0
             ? `${totalMovies} ${totalMovies === 1 ? "Movie" : "Movies"}`
@@ -128,14 +140,22 @@ export async function fetchFranchiseMeta(f: FranchiseDef): Promise<FranchiseMeta
       (releasedValid.length > 0 ? releasedValid : validMovies).map((m) => m.release_date || "")
     );
 
+    const backdropCandidate =
+      releasedValid.find((item: any) => item.backdrop_path) ||
+      validMovies.find((item: any) => item.backdrop_path) ||
+      rawResults.find((item: any) => item.backdrop_path);
+
     return {
       poster: coverCandidate?.poster_path
         ? `https://image.tmdb.org/t/p/w500${coverCandidate.poster_path}`
+        : null,
+      backdrop: backdropCandidate?.backdrop_path
+        ? `https://image.tmdb.org/t/p/w780${backdropCandidate.backdrop_path}`
         : null,
       countLabel,
       yearSpan,
     };
   } catch {
-    return { poster: null, countLabel: null, yearSpan: null };
+    return { poster: null, backdrop: null, countLabel: null, yearSpan: null };
   }
 }
