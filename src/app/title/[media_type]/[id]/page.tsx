@@ -13,6 +13,7 @@ import { TitleHeroBackdrop } from "@/features/title/components/TitleHeroBackdrop
 import { ImageLightboxModal, ProviderRedirectModal } from "@/features/title/components/TitleModals";
 import { TitleMoreTab } from "@/features/title/components/TitleMoreTab";
 import { TitleTrailersTab } from "@/features/title/components/TitleTrailersTab";
+import { TvNextUpBingeBar } from "@/features/title/components/TvNextUpBingeBar";
 import { useTitleDetailsPage } from "@/features/title/hooks/useTitleDetailsPage";
 import { computeTitleReleaseState } from "@/features/title/utils/titleHelpers";
 
@@ -432,6 +433,8 @@ export default function TitleDetailsPage() {
                   setPendingRedirectLink(link);
                   setPendingProviderName(providerName);
                 }}
+                watchedEpisodes={watchedEpisodes}
+                setWatchedEpisodes={setWatchedEpisodes}
               />
             )}
 
@@ -479,6 +482,15 @@ export default function TitleDetailsPage() {
                     </div>
                   </div>
                 )}
+
+                <TvNextUpBingeBar
+                  tvId={id}
+                  details={details}
+                  watchedEpisodes={watchedEpisodes}
+                  setWatchedEpisodes={setWatchedEpisodes}
+                  user={user}
+                  dominantColor={dominantColor}
+                />
 
                 {details.seasons
                   ?.filter((s: any) => s.season_number > 0)

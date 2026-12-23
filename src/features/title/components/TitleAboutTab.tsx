@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { RatingsBar } from "@/components/ui/RatingsBar";
 import { extractCrewNames, getProviderLink } from "../utils/titleHelpers";
+import { WatchedEpisodeRef } from "../hooks/useTitleDetailsPage";
 import { FranchiseTimelineLinkCard } from "./FranchiseTimelineLinkCard";
+import { TvNextUpBingeBar } from "./TvNextUpBingeBar";
 
 const MovieDiscussionSection = dynamic(
   () =>
@@ -34,6 +36,8 @@ interface TitleAboutTabProps {
   onToggleWatched: () => void;
   movieCast: any[];
   onSelectProvider: (link: string, providerName: string) => void;
+  watchedEpisodes?: WatchedEpisodeRef[];
+  setWatchedEpisodes?: React.Dispatch<React.SetStateAction<WatchedEpisodeRef[]>>;
 }
 
 export function TitleAboutTab({
@@ -48,6 +52,8 @@ export function TitleAboutTab({
   onToggleWatched,
   movieCast,
   onSelectProvider,
+  watchedEpisodes,
+  setWatchedEpisodes,
 }: TitleAboutTabProps) {
   const router = useRouter();
   const [isOverviewExpanded, setIsOverviewExpanded] = useState(false);
@@ -249,6 +255,18 @@ export function TitleAboutTab({
           </div>
         )}
       </div>
+
+      {mediaType === "tv" && watchedEpisodes && setWatchedEpisodes && (
+        <TvNextUpBingeBar
+          tvId={id}
+          details={details}
+          watchedEpisodes={watchedEpisodes}
+          setWatchedEpisodes={setWatchedEpisodes}
+          user={user}
+          dominantColor={dominantColor}
+          className="w-full max-w-3xl mx-auto mt-6 mb-4"
+        />
+      )}
 
       <FranchiseTimelineLinkCard
         id={id}

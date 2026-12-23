@@ -69,6 +69,7 @@ export function SeasonItem({
     queryClient.invalidateQueries({ queryKey: ["profile", "history"] });
     queryClient.invalidateQueries({ queryKey: ["profile", "stats"] });
     queryClient.invalidateQueries({ queryKey: ["watchlist"] });
+    queryClient.invalidateQueries({ queryKey: ["franchise-card-progress"] });
   };
 
   const handleToggle = () => {
